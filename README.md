@@ -2,17 +2,33 @@
 
 **ZChip — a simulated quantum processor in [ZMath Code](https://github.com/ResearchForumOnline/ZMath-Code), and verified storage for a complete language model.**
 
-ZChip is two editions of one research programme:
+ZChip comes in two separated editions — one for everyone, one for
+developers — each with its own page.
 
-- **ZChip Code** — the workbench. It designs and simulates a small quantum
-  processor in ZMath Code, and it is where every published number is made:
-  prespecified protocols, frozen pass criteria, classical controls, and
-  losses printed beside wins.
-- **ZChip Auto** — the delivery edition. It stores local AI models in
-  V14-coded form — a self-checking format that detects and repairs bit
-  damage at the moment of use — and accelerates **only** the workloads
-  ZChip Code has measured and certified, each one named in
-  [`certs/certificates.json`](certs/certificates.json).
+## ZChip Auto (for everyone)
+
+**<https://researchforumonline.github.io/ZChip/>**
+
+- **ZChip Auto** — install it and it runs itself. It stores local AI
+  models in V14-coded form — a self-checking format that detects and
+  repairs bit damage at the moment of use — and accelerates **only**
+  the workloads that have been measured and certified, each one named
+  in [`certs/certificates.json`](certs/certificates.json). Tray-resident,
+  auto-starting, no telemetry, one visible off switch; everything is
+  monitored from inside the app.
+
+## For developers: ZChip Code + ZChip Server
+
+**<https://researchforumonline.github.io/ZChip/code.html>**
+
+- **ZChip Code** — the workbench. It designs and simulates a small
+  quantum processor in ZMath Code, and it is where every published
+  number is made: prespecified protocols, frozen pass criteria,
+  classical controls, and losses printed beside wins.
+- **ZChip Server** — the headless edition of the same verified layer,
+  for model-serving hosts and always-on machines: config by file,
+  scheduled vault scrub, router and agent as a service, loopback-only
+  status and metrics.
 
 ## What it is / what it is not
 
@@ -68,18 +84,22 @@ ZChip runs on top of **ZMath Code 0.1.8** (Apache 2.0), which is a
 separate project and is **not** vendored into this repository:
 <https://github.com/ResearchForumOnline/ZMath-Code>
 
-- **Downloads:** prebuilt Windows and Linux binaries for all three
-  editions are attached to
+- **Downloads — ZChip Auto (for everyone):** prebuilt Windows and
+  Linux binaries are attached to
   [GitHub Releases](https://github.com/ResearchForumOnline/ZChip/releases),
   with a SHA-256 manifest in [`release/manifests/`](release/manifests/).
+  First run: it starts once, sits in the system tray, and does nothing
+  to any file you have not pointed it at. Conversion of a model is
+  always your explicit choice; your originals are never touched. One
+  visible off switch stops it entirely. No telemetry by default.
+- **Downloads — for developers (ZChip Code + ZChip Server):**
+  prebuilt Windows and Linux binaries for both editions are attached
+  to the same
+  [GitHub Releases](https://github.com/ResearchForumOnline/ZChip/releases)
+  page, under the same SHA-256 manifest.
 - **Build from source:** each edition is a self-contained Go module —
   `zchip-auto/`, `zchip-server/`, `zchip-code/` — with a built-in
   self-test (`self-test` subcommand).
-- **First run (ZChip Auto):** it starts once, sits in the system tray,
-  and does nothing to any file you have not pointed it at. Conversion of
-  a model is always your explicit choice; your originals are never
-  touched. One visible off switch stops it entirely. No telemetry by
-  default.
 
 ## Reproduce the numbers
 

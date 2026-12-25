@@ -3,6 +3,16 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## Unreleased
+
+- Auto and Code separated: two pages (Auto for everyone; Code + Server
+  for developers). The project site now opens on ZChip Auto alone —
+  install, certificates in plain words, licence, Auto downloads — and
+  ZChip Code + ZChip Server live on their own developer page
+  (`docs/code.html`), with the results record, hardware, papers and
+  the claims & losses register. One cross-link each way, nothing else
+  shared. The README presents the two sides separately to match.
+
 ## v0.1.0 — 25 December 2026
 
 First public release of the ZChip family.
