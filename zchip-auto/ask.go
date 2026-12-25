@@ -497,6 +497,12 @@ func explicitTopic(q string) string {
 	return ""
 }
 
+func countPhrase(n int64, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
 func explainSnapshot(s StatusSnapshot, topic, mode string) AskAnswer {
 	var message string
 	switch topic {
@@ -530,9 +536,9 @@ func explainSnapshot(s StatusSnapshot, topic, mode string) AskAnswer {
 		default:
 			message = "ZChip has checked the assistant weights."
 		}
-		message += fmt.Sprintf(" This session recorded %d valid words, %d detected errors and %d rejected words. Totals include repeated checks.", s.Vault.Valid, s.Vault.Detected, s.Vault.Rejected)
+		message += fmt.Sprintf(" This session recorded %s, %s and %s. Totals include repeated checks.", countPhrase(s.Vault.Valid, "valid word", "valid words"), countPhrase(s.Vault.Detected, "detected error", "detected errors"), countPhrase(s.Vault.Rejected, "rejected word", "rejected words"))
 	case "repair":
-		message = fmt.Sprintf("ZChip recovered %d words in memory this session. File restorations are tracked separately.", s.Vault.Recovered)
+		message = fmt.Sprintf("ZChip recovered %s in memory this session. File restorations are tracked separately.", countPhrase(s.Vault.Recovered, "word", "words"))
 		if len(s.Notes) == 0 {
 			message += " The repair log is empty for this session."
 		} else {
@@ -549,9 +555,9 @@ func explainSnapshot(s StatusSnapshot, topic, mode string) AskAnswer {
 	case "bench":
 		message = explainTiming(s)
 	case "research":
-		message = fmt.Sprintf("There are %d valid research certificates. Each describes a specific workload and test system. Open Research certificates for the hardware and timings. These results do not predict speed on this computer.", s.Certificates)
+		message = fmt.Sprintf("The monitor lists %s. Each describes a specific workload and test system. Open Research certificates for the hardware and timings. These results do not predict speed on this computer.", countPhrase(int64(s.Certificates), "valid research certificate", "valid research certificates"))
 	case "routing":
-		message = fmt.Sprintf("This session has %d routed decisions and %d uses of the default path. Routing requires an exact workload and machine match, a valid certificate and a matching local win.", s.Routed, s.FellBack)
+		message = fmt.Sprintf("This session has %s and %s of the default path. Routing requires an exact workload and machine match, a valid certificate and a matching local win.", countPhrase(s.Routed, "routed decision", "routed decisions"), countPhrase(s.FellBack, "use", "uses"))
 		if s.Off {
 			message += " Routing is currently off."
 		}

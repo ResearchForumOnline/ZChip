@@ -338,7 +338,7 @@ function showIntegrity(s) {
   note("integrityWarning", v.rejected > 0 ? "Some words could not be recovered during this session. Review the latest check and repair log." : "");
   if (a.mode === "model") {
     set("model", "Assistant weights loaded");
-    set("modelDetail", "Latest load · " + count(a.words_valid) + " valid words · " + count(a.words_recovered) + " recovered · " + count(a.words_rejected) + " rejected");
+    set("modelDetail", "Latest load · " + count(a.words_valid) + (a.words_valid===1 ? " valid word · " : " valid words · ") + count(a.words_recovered) + " recovered · " + count(a.words_rejected) + " rejected");
   } else {
     set("model", a.mode === "rule-fallback" ? "Assistant in rule-based mode" : "Assistant weights");
     set("modelDetail", a.reason || "No loaded model reported.");
@@ -385,7 +385,7 @@ function showResearch(s) {
   const certs = list(s.certificates_list).filter(c => !c.revoked);
   set("labIntro", "These measurements apply to the listed test systems and workloads. Local benchmarks are separate.");
   $("lab").hidden = !certs.length;
-  set("labLabel", "View " + count(certs.length) + " measurements and test hardware");
+  set("labLabel", "View " + count(certs.length) + (certs.length===1 ? " measurement" : " measurements") + " and test hardware");
   if (!certs.length) set("labIntro","No active measurement records are available.");
   update("certificates",certs,root => {
     const machines = new Map();
