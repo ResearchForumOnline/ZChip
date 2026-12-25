@@ -1,16 +1,3 @@
-// ZChip (auto edition) — skeleton application.
-//
-// A tray-resident background service built on Brady's ZMath Code
-// engine concepts: it routes only certificate-backed workloads,
-// keeps LLM weights in the self-checking V14 vault, hosts the
-// embedded agent (AGENT.md), and uploads nothing. See
-// ARCHITECTURE.md for the contracts this code follows and
-// ../PACKAGING.md for what is functional, stubbed, or awaiting
-// measured results.
-//
-// This is a skeleton: the certificates file ships EMPTY of speed
-// claims, so the router routes nothing until ZChip Code produces
-// real certificates (P8 and successors).
 package main
 
 import (
@@ -20,13 +7,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
 )
 
 func usage(out io.Writer) {
-	fmt.Fprintf(out, `ZChip %s (auto edition, skeleton build)
+	fmt.Fprintf(out, `ZChip %s (Auto)
 
 Usage:
   zchip-auto run            Start the background service (default).
@@ -38,6 +26,7 @@ Usage:
   zchip-auto off | on       Flip the global off switch. Off stops
                             routing and background work immediately;
                             the vault stays readable.
+  zchip-auto ask "question" Ask the running local guide about ZChip.
   zchip-auto bench          Run the before/after benchmark on this
                             machine and record it as local
                             calibration (median of 11 after warm-up).
@@ -49,6 +38,9 @@ Usage:
                             detected / recovered / rejected counters.
   zchip-auto autostart enable|disable|status
                             Manage per-user auto-start registration.
+  zchip-auto vault scan FILE WORDS
+                            Read-only packed V14 scan. Exit 0 clean,
+                            3 recoverable, 1 rejected or read error.
   zchip-auto self-test      Run the built-in checks (codebook,
                             agent loader, vault, router contract).
   zchip-auto version        Print the version.
@@ -57,6 +49,8 @@ Usage:
 Configuration is optional: every setting has a default. An optional
 config.json in the data directory may set status_addr,
 agent_weights_path, certificates_path and scrub_interval_seconds.
+The dashboard accepts only a loopback address and port, such as
+127.0.0.1:38114 or [::1]:38114. localhost maps to 127.0.0.1.
 
 Data directory (state, calibration, decision log, config): the
 ZCHIP_DATA_DIR environment variable wins; else a config.json beside
@@ -77,13 +71,19 @@ func main() {
 	}
 	switch cmd {
 	case "run":
-		os.Exit(cmdRun())
+		open := len(os.Args) == 1 && runtime.GOOS == "windows"
+		if open {
+			detachOwnConsole()
+		}
+		os.Exit(cmdRun(open))
 	case "version", "--version":
 		fmt.Printf("zchip-auto %s\n", AppVersion)
 	case "--help", "-h", "help":
 		usage(os.Stdout)
 	case "self-test":
 		os.Exit(runSelfTest())
+	case "ask":
+		os.Exit(cmdAsk(args))
 	case "bench":
 		os.Exit(cmdBench())
 	case "off":
@@ -105,6 +105,9 @@ func main() {
 		}
 		os.Exit(cmdRoute(args[0], args[1]))
 	case "vault":
+		if len(args) > 0 && args[0] == "scan" {
+			os.Exit(cmdScan(args[1:]))
+		}
 		if len(args) == 3 && args[0] == "scrub" {
 			n, err := strconv.Atoi(args[2])
 			if err != nil {
@@ -160,7 +163,7 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
-func cmdRun() int {
+func cmdRun(open bool) int {
 	cfg, _, err := LoadConfig()
 	if err != nil {
 		fatal(err)
@@ -169,16 +172,25 @@ func cmdRun() int {
 	if err != nil {
 		fatal(err)
 	}
+	svc.openMonitor = open
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := svc.Run(ctx); err != nil {
+		if open && existingMonitor(cfg.StatusAddr) {
+			openStatusPage("http://" + cfg.StatusAddr + "/")
+			return 0
+		}
 		fatal(err)
 	}
 	return 0
 }
 
 func cmdBench() int {
-	results, err := RunBenchmarks()
+	var updates Health
+	results, err := runBenchmarks(&updates)
+	for _, note := range updates.Notes {
+		fmt.Fprintln(os.Stderr, note.Text)
+	}
 	if err != nil {
 		fatal(err)
 	}
@@ -186,7 +198,7 @@ func cmdBench() int {
 		fmt.Printf("%-12s zchip %9.3f ms | %s %9.3f ms | win=%v\n  %s\n",
 			r.Workload, r.ZChipMs, r.Control, r.ControlMs, r.Win, r.Detail)
 	}
-	fmt.Println("recorded to calibration.json; routes still require a certificate (certificates.json ships empty)")
+	fmt.Println("recorded to calibration.json; routes still require a certificate and a matching local win")
 	return 0
 }
 
@@ -195,19 +207,33 @@ func cmdStatus() int {
 	if err != nil {
 		fatal(err)
 	}
-	fmt.Printf("off switch: %v\n", readOff())
-	client := &http.Client{Timeout: 2 * time.Second}
+	off, err := loadOff()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Switch unreadable, paused until a new choice is saved:", err)
+	}
+	fmt.Printf("off switch: %v\n", off)
+	// Even if something else occupies the configured port, never follow
+	// redirects or send the local request to an environment proxy.
+	client := &http.Client{
+		Timeout:       2 * time.Second,
+		Transport:     &http.Transport{DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	resp, err := client.Get("http://" + cfg.StatusAddr + "/api/status")
 	if err != nil {
 		certs, cerr := LoadCertStore(cfg)
 		if cerr == nil {
-			fmt.Printf("service: not running (valid certificates on disk: %d)\n", certs.Count())
+			fmt.Printf("service: not running (valid certificates available: %d)\n", certs.Count())
 		} else {
 			fmt.Println("service: not running")
 		}
 		return 0
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "Unexpected dashboard response:", resp.Status)
+		return 1
+	}
 	io.Copy(os.Stdout, resp.Body)
 	fmt.Println()
 	return 0
@@ -217,6 +243,15 @@ func cmdRoute(kernel, workload string) int {
 	cfg, _, err := LoadConfig()
 	if err != nil {
 		fatal(err)
+	}
+	if existingMonitor(cfg.StatusAddr) {
+		var d Decision
+		if !localQuery(cfg.StatusAddr, "route", map[string]string{"kernel": kernel, "workload": workload}, &d) || d.Kernel != kernel || d.Workload != workload {
+			fmt.Fprintln(os.Stderr, "Could not confirm the route. Use the default path.")
+			return 1
+		}
+		fmt.Printf("routed=%v — %s\n", d.Routed, d.Reason)
+		return 0
 	}
 	certs, err := LoadCertStore(cfg)
 	if err != nil {

@@ -1,1 +1,10 @@
-{"agent_weights_path":"","calibration_path":"","certificates_path":"","log_path":"","machine_class":"ref-vm-1.5cpu-6gib","scrub_interval_seconds":900,"scrub_targets":[{"path":"/srv/models/zba-mobile-0.6b.packed","words":596049920}],"status_addr":"127.0.0.1:38115"}
+{
+  "agent_weights_path": "",
+  "calibration_path": "",
+  "certificates_path": "",
+  "log_path": "",
+  "machine_class": "",
+  "scrub_interval_seconds": 900,
+  "scrub_targets": [],
+  "status_addr": "127.0.0.1:38115"
+}

@@ -37,6 +37,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const agentMagic = "ZCMIND14"
@@ -127,7 +128,7 @@ func FindAgentWeights(cfg Config) string {
 // A non-nil error means the file could not even be parsed.
 func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 	status := AgentStatus{Mode: ModeRuleFallback, Path: path}
-	data, err := os.ReadFile(path)
+	data, err := readMindFile(path)
 	if err != nil {
 		status.Reason = "weights file unreadable: " + err.Error()
 		return nil, status, nil
@@ -137,7 +138,7 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 		return nil, status, nil
 	}
 	hlen := int(binary.LittleEndian.Uint32(data[8:12]))
-	if 12+hlen > len(data) {
+	if hlen < 0 || hlen > len(data)-12 {
 		status.Reason = "header length runs past end of file"
 		return nil, status, nil
 	}
@@ -165,8 +166,12 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 	for _, t := range header.Tensors {
 		// Scales: one float32 per row, stored raw in format 1.
 		scaleBytes := t.Rows * 4
-		if off+scaleBytes > len(body) {
+		if scaleBytes > len(body)-off {
 			status.Reason = "body too short for scale table of " + t.Name
+			return nil, status, nil
+		}
+		if !finiteScaleTable(body[off : off+scaleBytes]) {
+			status.Reason = "non-finite scale in " + t.Name
 			return nil, status, nil
 		}
 		scales := make([]float32, t.Rows)
@@ -176,52 +181,29 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 		off += scaleBytes
 		// Words: bit-packed LSB-first, ceil(count*14/8) bytes.
 		packedBytes := (t.Count*14 + 7) / 8
-		if off+packedBytes > len(body) {
+		if packedBytes > len(body)-off {
 			status.Reason = "body too short for words of " + t.Name
 			return nil, status, nil
 		}
-		words, err := UnpackWords(body[off:off+packedBytes], t.Count)
-		if err != nil {
+		packed := body[off : off+packedBytes]
+		if err := checkPackedSize(packed, t.Count); err != nil {
 			status.Reason = "unpacking " + t.Name + ": " + err.Error()
 			return nil, status, nil
 		}
 		off += packedBytes
-		// Verify and decode every word.
 		ints := make([]int8, t.Count)
-		for i, w := range words {
-			if p := PayloadOf(w); p >= 0 {
-				status.Valid++
-				ints[i] = int8(p - 16)
-				continue
-			}
-			if p := Recover14(w); p >= 0 {
-				status.Recovered++
-				ints[i] = int8(p - 16)
-				continue
-			}
-			status.Rejected++
-			status.Reason = fmt.Sprintf(
-				"word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected",
-				i, t.Name)
+		if i := unpackMind(packed, ints, &status); i >= 0 {
+			status.Reason = fmt.Sprintf("word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected", i, t.Name)
 			return nil, status, nil
 		}
-		// Dequantise: value = signed * scale[row]; a row is one
-		// axis-0 slice (P3.md section "Transformation applied").
-		rowLen := 0
-		if t.Rows > 0 {
-			rowLen = t.Count / t.Rows
-		}
-		values := make([]float32, t.Count)
-		for i, q := range ints {
-			row := 0
-			if rowLen > 0 {
-				row = i / rowLen
-			}
-			values[i] = float32(q) * scales[row]
-		}
+		values := expandRows(ints, scales)
 		model.Ints[t.Name] = ints
 		model.Values[t.Name] = values
 		status.Values += t.Count
+	}
+	if off != len(body) {
+		status.Reason = "unexpected data after final tensor"
+		return nil, status, nil
 	}
 	status.Mode = ModeModel
 	status.Reason = "weights verified and loaded"
@@ -286,19 +268,53 @@ var errAgentRejected = errors.New("agent weights rejected by verification")
 // validateMindHeader rejects tensor tables whose dimensions cannot
 // describe a real body: negative rows or counts (which otherwise
 // reach slice expressions with negative lengths — BREAK.md B5), a
-// positive word count with no rows to hold scales for it, and
+// positive word count without a whole number of words per row, and
 // declared sizes beyond the engine-era sanity ceiling of 2^31
 // words in one file. Allocation sizes stay bounded by the actual
 // file length via the per-tensor body checks in the loaders; this
 // validation is what makes those checks meaningful.
 func validateMindHeader(h mindHeader) error {
+	if len(h.Tensors) == 0 {
+		return errors.New("empty tensor table")
+	}
+	names := make(map[string]struct{}, len(h.Tensors))
 	var total int64
 	for _, t := range h.Tensors {
+		if strings.TrimSpace(t.Name) == "" {
+			return errors.New("missing tensor name")
+		}
+		if _, found := names[t.Name]; found {
+			return fmt.Errorf("duplicate tensor name %q", t.Name)
+		}
+		names[t.Name] = struct{}{}
 		if t.Rows < 0 || t.Count < 0 {
 			return fmt.Errorf("tensor %s declares negative dimensions (rows=%d count=%d)", t.Name, t.Rows, t.Count)
 		}
-		if t.Count > 0 && t.Rows == 0 {
+		if t.Count == 0 {
+			return fmt.Errorf("tensor %s declares no words", t.Name)
+		}
+		if t.Rows == 0 {
 			return fmt.Errorf("tensor %s declares %d words but no scale rows", t.Name, t.Count)
+		}
+		if t.Count%t.Rows != 0 {
+			return fmt.Errorf("tensor %s cannot split %d words evenly across %d rows", t.Name, t.Count, t.Rows)
+		}
+		if t.Rows > math.MaxInt/4 || t.Count > (math.MaxInt-7)/14 {
+			return fmt.Errorf("tensor %s dimensions overflow byte offsets", t.Name)
+		}
+		// Legacy tensors may omit shape. For explicitly shaped tensors,
+		// check each dimension before multiplying to avoid int overflow.
+		if len(t.Shape) != 0 {
+			size := 1
+			for _, dim := range t.Shape {
+				if dim <= 0 || dim > t.Count/size {
+					return fmt.Errorf("tensor %s has an invalid shape", t.Name)
+				}
+				size *= dim
+			}
+			if size != t.Count || (len(t.Shape) > 1 && t.Shape[0] != t.Rows) {
+				return fmt.Errorf("tensor %s shape disagrees with its row or word count", t.Name)
+			}
 		}
 		total += int64(t.Count)
 		if total > 1<<31 {
@@ -306,4 +322,17 @@ func validateMindHeader(h mindHeader) error {
 		}
 	}
 	return nil
+}
+
+// A raw float32 scale is outside the V14 codebook. Reject NaNs and
+// infinities even when the packed words themselves are all valid.
+func finiteScaleTable(data []byte) bool {
+	for len(data) >= 4 {
+		const exponentMask = 0x7f800000
+		if binary.LittleEndian.Uint32(data)&exponentMask == exponentMask {
+			return false
+		}
+		data = data[4:]
+	}
+	return len(data) == 0
 }

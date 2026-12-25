@@ -42,7 +42,7 @@ func (t *selfTest) check(name string, ok bool, detail string) {
 
 func runSelfTest() int {
 	t := &selfTest{}
-	fmt.Println("zchip-auto self-test (skeleton; no performance claims)")
+	fmt.Println("zchip-auto self-test (ZChip Auto, local checks)")
 
 	// Isolate all state in a temp data directory: the router checks
 	// below write a decision log, and it must not land in the
@@ -334,7 +334,10 @@ func runSelfTest() int {
 		d := r2.Decide("zdot", "matvec")
 		t.check("router falls back without local calibration win", !d.Routed, d.Reason)
 	}
-	r3, err := NewRouter(withCert, &Calibration{Wins: map[string]bool{"zdot": true}, Details: map[string]string{}})
+	r3, err := NewRouter(withCert, &Calibration{
+		MachineClass: MachineClass(), Wins: map[string]bool{"zdot": true},
+		Workloads: map[string]string{"zdot": "matvec"},
+	})
 	if err == nil {
 		d := r3.Decide("zdot", "matvec")
 		t.check("router routes with certificate + local win", d.Routed, d.Reason)
@@ -396,6 +399,7 @@ func runSelfTest() int {
 		t.check("msix simulation: read-only install dir, state in the data dir", ok, detail)
 	}
 
+	checkRecovery(t, stateTmp)
 	if t.failures == 0 {
 		fmt.Println("self-test: all checks passed")
 		return 0

@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/zchip.png">
+<title>ZChip · Local monitor</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#080818; --surface:#101029; --line:#2e2e52; --soft:#232343;
+  --text:#f4f3ff; --muted:#b3b3d5; --blue:#70c2ff; --violet:#c2a8ff;
+  --green:#60e8b2; --amber:#ffcb80; --red:#ff97a7;
+  --grad:linear-gradient(105deg,#8b5cf6,#3aa7ff);
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {
+  margin:0;min-height:100vh;color:var(--text);
+  background:radial-gradient(900px 460px at 82% -80px,#5534ab38,transparent),
+    radial-gradient(740px 420px at 0 0,#298cea14,transparent),var(--bg);
+  font:15px/1.5 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.wrap {max-width:1000px;margin:auto;padding:28px 24px 48px}
+h1,h2,h3,p,dl,dd {margin:0}
+h1 {font-size:26px;letter-spacing:-.6px}
+h2 {font-size:20px;letter-spacing:-.35px;line-height:1.3}
+h3 {font-size:16px;font-weight:600}
+small,.fine {font-size:13px;color:var(--muted)}
+p {color:var(--muted)}
+button,summary {cursor:pointer;font:inherit;color:inherit}
+button {border:1px solid #584f89;background:#222042;border-radius:11px;min-height:44px;
+  padding:9px 16px;font-weight:600;font-size:14px;white-space:nowrap}
+button:enabled:hover {background:#34305d;border-color:var(--violet)}
+button:disabled {opacity:.56;cursor:default}
+:focus-visible {outline:3px solid var(--blue);outline-offset:4px}
+summary {color:var(--blue);padding:10px 0;font-weight:600}
+summary:hover {text-decoration:underline}
+header,.heading,.row,.brand,.connection {display:flex;gap:12px;align-items:center}
+header,.heading,.row {justify-content:space-between;flex-wrap:wrap}
+header {margin-bottom:20px}
+.brand svg {width:46px;height:46px}
+.brand p {border-left:1px solid var(--line);padding-left:16px;margin-left:4px}
+.connection {gap:8px;color:var(--muted);font-size:14px}
+.connection::before {content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.connection.live {color:var(--green)}
+.connection.lost,.bad {color:var(--red)}
+.panel {background:linear-gradient(165deg,#141430,var(--surface) 65%);border:1px solid var(--line);
+  border-radius:18px;padding:24px;margin-bottom:16px}
+.hero {position:relative;overflow:hidden;padding-block:28px;
+  background:radial-gradient(ellipse at 84% 130%,#30319170,transparent 68%),#141432}
+.hero::before {content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--grad)}
+.hero>div {flex:1 1 200px}
+.hero h2 {font-size:clamp(24px,4vw,34px);letter-spacing:-.8px;line-height:1.2;margin-bottom:6px}
+#powerState {color:var(--blue)}
+.switch {width:80px;height:46px;padding:0 5px;border:1px solid #666686;background:#393955;
+  border-radius:30px;display:flex;align-items:center;justify-content:flex-start}
+.switch[aria-checked="true"] {background:var(--grad);border-color:transparent;justify-content:flex-end}
+.switch:enabled:hover {filter:brightness(1.2)}
+.switch::after {content:"";display:block;width:34px;height:34px;border-radius:50%;
+  background:white;box-shadow:0 2px 7px #08082666}
+.note {background:#382939;color:#ffdb9c;border:1px solid #644452;padding:12px 16px;
+  border-radius:12px;margin-bottom:14px}
+.heading>div {flex:1 1 260px}
+.heading p {font-size:14px;margin-top:4px}
+.metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.metrics div {padding:14px 16px;background:#0c0c24;border:1px solid var(--soft);border-radius:12px}
+.metrics dt {font-size:13px;color:var(--muted)}
+.metrics dd {font-weight:650;font-size:clamp(18px,2.6vw,27px);letter-spacing:-.45px;margin-top:3px}
+#checked {color:var(--blue)}
+.good {color:var(--green)}
+.attention {color:var(--amber)}
+.weights,.experiment,.hardware,.decision {border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.weights {display:flex;align-items:flex-start;gap:12px}
+.weights svg {color:var(--violet);width:22px;height:24px;flex:none}
+.weights p,.experiment p,.hardware p,.decision p {font-size:14px;margin-top:4px}
+#repairs {border-left:3px solid var(--violet);padding-left:14px;margin-top:16px}
+#repairs p {margin-top:6px}
+.result {color:var(--violet);font-weight:600;font-size:14px}
+.comparison {display:grid;grid-template-columns:100px 1fr minmax(92px,max-content);
+  align-items:center;gap:6px 10px;margin:12px 0 8px;font-size:14px}
+.comparison strong {text-align:right;font-weight:600}
+.bar {background:var(--soft);border-radius:4px;height:9px;overflow:hidden}
+.bar span {background:var(--grad);height:100%;display:block;border-radius:4px}
+.bar.control span {background:#8686b6}
+#benchError,#healthError,#integrityWarning {margin-top:10px}
+.hardware h3 {color:var(--violet)}
+.evidence,.decision {padding:12px 0;border-top:1px solid var(--soft);margin-top:10px}
+.evidence:last-child,.decision:last-child {padding-bottom:0}
+.evidence .row {gap:6px}
+.evidence strong {color:var(--blue)}
+.evidence summary {font-size:14px;padding:5px 0}
+#certificates>p,#activity>p,#results>p {margin-top:12px}
+.disclosure {margin-top:8px}
+.disclosure[open] {margin-top:12px}
+footer {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 2px}
+@media (max-width:800px) {
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px) {
+  .wrap {padding:18px 12px 32px}
+  .panel {padding:18px 16px}
+  .brand p {display:none}
+  .brand {gap:4px}
+  .brand svg {width:38px}
+  .metrics {gap:8px;margin:16px 0}
+  .metrics div {padding:12px 10px}
+  .metrics dd {font-size:clamp(16px,4.9vw,23px)}
+  .switch {width:66px;height:44px}
+  .switch::after {width:30px;height:30px}
+  .hero>div {flex-basis:132px}
+  .heading button {width:100%}
+  .comparison {grid-template-columns:70px 1fr minmax(70px,max-content);font-size:13px;gap:6px}
+  .comparison strong {max-width:95px}
+}
+@media (forced-colors:active) {
+  .switch::after,.bar span,.bar.control span {background:ButtonText}
+  .hero::before {display:none}
+}
+.wrap {max-width:1180px}
+.brand img {border-radius:12px}
+.hero .traces {position:absolute;height:100%;right:8%;top:0;color:#8276fa;opacity:.24;pointer-events:none;mask-image:linear-gradient(to right,transparent,#000 50%,transparent)}
+.hero>div,.hero .switch {position:relative}
+.hero>div {max-width:70%}
+.badge {display:inline-flex;align-items:center;font-size:12px;letter-spacing:.01em;line-height:1.4;font-weight:600;color:var(--violet);background:#232142;border:1px solid #444164;vertical-align:middle;border-radius:6px;padding:3px 8px}
+h2 .badge {margin-left:6px}
+.badge.good {background:#112e32;border-color:#1e5552;color:var(--green)}
+.badge.bad {background:#392335;border-color:#75405a;color:var(--red)}
+.guide {background:linear-gradient(132deg,#1b193e,#11132d 70%);border-color:#423d70}
+.guide>p {margin-top:6px;font-size:14px}
+#topics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-block:16px}
+#topics button {padding:4px 3px;border-radius:8px;font-size:13px;min-height:36px;color:#d9d6ff;background:#191935;border-color:#3e3b65}
+#topics button:enabled:hover,#topics button.active {color:#fff;border-color:#9591fa;background:#302b5a}
+#askForm {display:flex;gap:8px}
+#question {min-width:0;flex:1 1 0;border:1px solid #4d4979;background:#0c0c24;color:var(--text);border-radius:10px;padding:9px 12px;font:inherit}
+#question::placeholder {color:#aaa9cb}
+#ask {min-width:66px;border:1px solid #9f98ff;background:#5246b4}
+#ask:enabled:hover {background:#6759d1}
+.reply {margin-top:16px}
+.reply p {color:#deddf7;font-size:14px}
+.reply small:not(:empty) {display:block;margin-top:8px}
+#results:has(.experiment) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:30px}
+#results>p {grid-column:1/-1}
+body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear infinite alternate}
+@keyframes scan {to {background-position:100% 0}}
+@media (prefers-reduced-motion:reduce) {body.busy .hero::before {animation:none}}
+@media (min-width:1030px) {
+  main {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+  main>* {grid-column:1/-1;margin-bottom:0!important}
+  main>.integrity {grid-column:1}
+  main>.guide {grid-column:2}
+  .metrics {gap:8px}
+  .metrics div {padding:14px 10px}
+  .metrics dd {font-size:clamp(19px,1.86vw,23px)}
+  footer {margin-top:16px}
+}
+@media(max-width:900px) {
+  .traces {display:none}
+  #results:has(.experiment) {display:block}
+}
+@media(max-width:560px) {
+  .brand img {width:38px;height:38px}
+  .metrics dt {font-size:12px}
+  #question {font-size:16px}
+  #topics button {min-height:44px}
+}
+@media(max-width:404px) {
+  #topics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero>div {max-width:65%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="/zchip.png" alt="" width="46" height="46">
+      <h1>ZChip</h1><p>Local monitor</p>
+    </div>
+    <div id="connection" class="connection" role="status">Connecting…</div>
+  </header>
+  <noscript><p class="note">Enable JavaScript to use this monitor. You can also run <code>zchip-auto status</code>.</p></noscript>
+  <main>
+    <p class="note" role="alert" id="actionError" hidden></p>
+    <p class="note" role="alert" id="switchWarning" hidden></p>
+    <section class="panel row hero">
+      <svg class="traces" viewBox="0 0 360 130" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.4"><path d="M0 65h91l37-37h90l32 32h110M48 0v21l30 30h18l34-34h28l20-20M36 130l45-45h61l26-26h44l38 38h110M70 130l34-34h52l27-27h20l40 40h37l22 22M190 0v15h38l33 33h99M0 82h46l55-55V0M262 130l-20-20"/><circle cx="127" cy="28" r="4"/><circle cx="192" cy="59" r="4"/><circle cx="115" cy="96" r="4"/><circle cx="230" cy="17" r="4"/></g>
+      </svg>
+      <div>
+        <h2>ZChip is <span id="powerState">connecting</span></h2>
+        <p id="powerDetail">Waiting for the local service.</p>
+      </div>
+      <button type="button" class="switch" id="powerSwitch" role="switch" aria-checked="false" aria-label="ZChip" disabled></button>
+    </section>
+    <section class="panel integrity">
+      <div class="heading">
+        <div>
+          <h2>V14 integrity <span class="badge" id="healthBadge">Waiting</span></h2>
+          <p id="checkedAt" role="status">Waiting for check history.</p>
+        </div>
+        <button type="button" id="check" disabled>Check now</button>
+      </div>
+      <p class="bad" id="healthError" role="alert" hidden></p>
+      <dl class="metrics">
+        <div><dt>Words checked</dt><dd id="checked">—</dd></div>
+        <div><dt>Damaged words</dt><dd id="detected">—</dd></div>
+        <div><dt>Recovered</dt><dd id="recovered">—</dd></div>
+        <div><dt>Rejected</dt><dd id="rejected">—</dd></div>
+      </dl>
+      <p id="scope" class="fine">Session totals include repeated checks of the same words.</p>
+      <p id="integrityWarning" class="attention" role="status" hidden></p>
+      <div class="weights">
+        <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true">
+          <rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9Z"/>
+        </svg>
+        <div><h3 id="model">Assistant weights</h3><p id="modelDetail"></p></div>
+      </div>
+      <div id="repairs" hidden>
+        <h3>Repair log</h3>
+        <div id="notes"></div>
+      </div>
+    </section>
+    <section class="panel guide" aria-labelledby="guideTitle">
+      <div class="row"><h2 id="guideTitle">Ask ZChip Mind</h2><span class="badge">On device</span></div>
+      <p>Choose a topic or ask about this session.</p>
+      <div id="topics" aria-label="Question topics">
+        <button type="button" data-topic="status" disabled>Status</button>
+        <button type="button" data-topic="integrity" disabled>Integrity</button>
+        <button type="button" data-topic="repair" disabled>Repair</button>
+        <button type="button" data-topic="bench" disabled>Speed</button>
+        <button type="button" data-topic="routing" disabled>Routing</button>
+        <button type="button" data-topic="research" disabled>Research</button>
+        <button type="button" data-topic="privacy" disabled>Privacy</button>
+        <button type="button" data-topic="mind" disabled>Mind</button>
+      </div>
+      <form id="askForm" autocomplete="off">
+        <input id="question" aria-label="Question about this session" placeholder="Is ZChip running?" maxlength="180" required spellcheck="false" autocomplete="off">
+        <button id="ask" disabled>Ask</button>
+      </form>
+      <div class="reply" aria-live="polite">
+        <p id="answer">I can explain your results and settings. Questions stay here and never change anything.</p>
+        <small id="source"></small>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="heading">
+        <div>
+          <h2>Local benchmarks</h2>
+          <p>Median time over 11 runs per method. Shorter bars mean less time.</p>
+        </div>
+        <button type="button" id="bench" disabled>Run benchmarks</button>
+      </div>
+      <p id="benchError" class="bad" role="alert" hidden></p>
+      <div id="results" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <h2>Research certificates</h2>
+      <p id="labIntro"></p><p class="attention" id="certWarning" role="alert" hidden></p>
+      <details class="disclosure" id="lab">
+        <summary id="labLabel">View test hardware and timings</summary>
+        <div id="certificates"></div>
+      </details>
+    </section>
+    <section class="panel">
+      <h2>Routing decisions</h2>
+      <p id="counts"></p>
+      <details class="disclosure" id="history">
+        <summary>View recent decisions</summary>
+        <div id="activity"></div>
+      </details>
+    </section>
+  </main>
+  <footer class="fine">
+    <span id="version">ZChip Auto</span><span id="lastSeen">Local service</span>
+  </footer>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function set(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+function note(id, text) {
+  set(id, text || "");
+  $(id).hidden = !text;
+}
+function add(parent, tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = text;
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+// Preserve focus, selections and open disclosures between identical snapshots.
+const previous = new Map();
+function update(id, data, draw) {
+  const key = JSON.stringify(data);
+  if (previous.get(id) === key) return;
+  const contents = document.createDocumentFragment();
+  draw(contents);
+  $(id).replaceChildren(contents);
+  previous.set(id, key);
+}
+const list = a => Array.isArray(a) ? a.filter(x => x && typeof x === "object") : [];
+const count = n => Number.isFinite(n) && n >= 0 ? n.toLocaleString() : "—";
+const validTime = ms => Number.isFinite(ms) && ms > 0;
+function time(ms) {
+  if (!validTime(ms)) return "—";
+  const seconds = ms >= 1000;
+  return (seconds ? ms / 1000 : ms).toLocaleString(undefined, {maximumSignificantDigits:4}) + (seconds ? " s" : " ms");
+}
+function stamp(value) {
+  const d = new Date(value);
+  return value && Number.isFinite(d.getTime()) ? d.toLocaleString() : "";
+}
+const names = new Map([
+  ["cold-load","CPU model load"], ["funnel-decode","Model decoding"],
+  ["funnel-encode","Model encoding"], ["gpu-cold-load","GPU model load"],
+  ["gpu-scrub","GPU integrity scan"], ["zdot","Dot product"],
+  ["vault-scrub","File scan and hash"], ["packed-clean","Clean V14 stream"], ["packed-sparse","Sparse damage"]
+]);
+const job = key => names.get(key) || String(key || "Workload").replace(/[-_]+/g," ");
+
+function showIntegrity(s) {
+  const v = s.vault || {}, a = s.agent || {}, when = stamp(s.health_checked_at);
+  set("checkedAt", s.check_running ? "Checking local files…" : when ? "Last check · " + when : "No completed check recorded yet.");
+  note("healthError", s.health_error);
+  set("healthBadge",s.check_running?"Checking":s.health_error?"Review needed":when?"Checked":"Waiting");
+  $("healthBadge").className = "badge " + (s.health_error?"bad":s.check_running||!when?"":"good");
+  document.body.classList.toggle("busy",!!(s.check_running || s.bench_running));
+  set("checked", count(v.valid + v.detected));
+  for (const key of ["detected","recovered","rejected"]) set(key, count(v[key]));
+  $("recovered").className = v.recovered > 0 ? "good" : "";
+  $("rejected").className = v.rejected > 0 ? "bad" : "";
+  set("scope", count(v.files_scrubbed) + (v.files_scrubbed === 1 ? " scan" : " scans") + " this session. Totals include repeat checks. Recovery counts words decoded in memory.");
+  note("integrityWarning", v.rejected > 0 ? "Some words could not be recovered during this session. Review the latest check and repair log." : "");
+  if (a.mode === "model") {
+    set("model", "Assistant weights loaded");
+    set("modelDetail", "Latest load · " + count(a.words_valid) + " valid words · " + count(a.words_recovered) + " recovered · " + count(a.words_rejected) + " rejected");
+  } else {
+    set("model", a.mode === "rule-fallback" ? "Assistant in rule-based mode" : "Assistant weights");
+    set("modelDetail", a.reason || "No loaded model reported.");
+  }
+  const notes = list(s.repair_notes).filter(n => n.text);
+  $("repairs").hidden = !notes.length;
+  update("notes", notes, root => notes.forEach(n => add(root,"p",n.text)));
+}
+function drawBar(parent, label, ms, max, cls) {
+  add(parent,"span",label);
+  const track = add(parent,"div",null,"bar " + cls);
+  track.setAttribute("aria-hidden","true");
+  add(track,"span").style.width = (100 * ms / max) + "%";
+  add(parent,"strong",time(ms));
+}
+function showResults(s) {
+  const results = list(s.local_results);
+  note("benchError",s.bench_error);
+  update("results",[results, s.bench_running, s.off], root => {
+    if (s.bench_running) add(root,"p",results.length ? "Measuring again. Previous results are shown below." : "Measuring both methods…");
+    else if (!results.length) add(root,"p",s.off ? "Turn on ZChip to measure local performance." : "Run the benchmarks to compare ZChip with each baseline.");
+    for (const r of results) {
+      const card = add(root,"div",null,"experiment");
+      const title = add(card,"div",null,"row");
+      add(title,"h3",job(r.workload));
+      const z = r.zchip_ms, control = r.control_ms;
+      if (validTime(z) && validTime(control)) {
+        const result = r.workload === "vault-scrub" ? "Different tasks" : z === control ? "Same time" : z < control ? "ZChip took less time" : "Baseline took less time";
+        const ratio = String(r.workload).startsWith("packed-") && z < control ? (control/z).toFixed(2) + "× faster" : result;
+        add(title,"span",ratio,"result");
+        const chart = add(card,"div",null,"comparison");
+        drawBar(chart,"ZChip",z,Math.max(z,control),"");
+        drawBar(chart,"Baseline",control,Math.max(z,control),"control");
+        if (r.control) add(card,"p","Baseline · " + r.control);
+        if (["packed-clean","packed-sparse","vault-scrub"].includes(r.workload)) add(card,"p",r.detail);
+        if (r.workload === "zdot") add(card,"p","This test includes decoding V14 values before multiplication.");
+      } else {
+        add(card,"p",r.detail || "The saved result has no comparable pair of timings.");
+      }
+    }
+  });
+}
+function showResearch(s) {
+  const certs = list(s.certificates_list).filter(c => !c.revoked);
+  set("labIntro", "These measurements apply to the listed test systems and workloads. Local benchmarks are separate.");
+  $("lab").hidden = !certs.length;
+  set("labLabel", "View " + count(certs.length) + " measurements and test hardware");
+  if (!certs.length) set("labIntro","No active measurement records are available.");
+  update("certificates",certs,root => {
+    const machines = new Map();
+    for (const c of certs) {
+      const machine = c.machine || c.machine_class || "Hardware unspecified";
+      if (!machines.has(machine)) {
+        const group = add(root,"div",null,"hardware");
+        add(group,"h3",machine);
+        machines.set(machine,group);
+      }
+      const item = add(machines.get(machine),"div",null,"evidence");
+      const heading = add(item,"div",null,"row");
+      add(heading,"span",job(c.kernel));
+      if (validTime(c.ratio)) add(heading,"strong",c.ratio.toFixed(2) + "× baseline speed");
+      add(item,"p","ZChip " + time(c.kernel_median_ms) + " · baseline " + time(c.control_median_ms) + " · " + [c.protocol_item,c.date].filter(Boolean).join(" · "));
+      add(item,"p",c.control || "Baseline unspecified");
+      if (c.workload) add(item,"p",c.workload);
+    }
+    if (certs.some(c => c.protocol_item === "P8" || c.protocol_item === "P11")) {
+      add(root,"p","The P8 and P11 tests used uniform V14 storage. Mixed R3 storage needs separate verification. Model load tests excluded lazy memory mapping.","fine");
+    }
+  });
+}
+function showActivity(s) {
+  const rows = list(s.recent_decisions).slice(-8).reverse();
+  set("counts",count(s.routed) + " routed · " + count(s.fell_back) + " used the default path" +
+      (rows.length ? "" : " · No recent decisions"));
+  $("history").hidden = !rows.length;
+  update("activity",rows,root => {
+    for (const d of rows) {
+      const item = add(root,"div",null,"decision");
+      const heading = add(item,"div",null,"row");
+      add(heading,"h3",job(d.kernel || d.workload));
+      add(heading,"span",d.routed ? "Routed" : "Default path","result");
+      add(item,"p",[stamp(d.time),d.workload,d.reason].filter(Boolean).join(" · "));
+    }
+  });
+}
+
+let asking = false;
+const topics = Array.from(document.querySelectorAll("[data-topic]"));
+function guideControls() {
+  for (const el of topics) el.disabled = asking || !online;
+  $("ask").disabled = asking || !online || !$("question").value.trim();
+  set("ask",asking ? "…" : "Ask");
+}
+async function askGuide(payload) {
+  if (!online || asking) return;
+  asking = true;
+  guideControls();
+  const request = new AbortController();
+  const timeout = setTimeout(() => request.abort(),6000);
+  try {
+    const r = await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:request.signal});
+    if (r.status === 400) { set("answer","Please shorten your question to 180 bytes."); set("source",""); return; }
+    if (!r.ok) throw new Error("Offline");
+    const a = await r.json();
+    for (const t of topics) t.classList.toggle("active",a.topic === t.dataset.topic);
+    set("answer",a.answer);
+    const mode = a.mode === "mind" ? "Mind topic match" : a.mode === "rules" ? "Topic guide" : "Choose a topic above";
+    set("source",mode + " · " + new Date().toLocaleTimeString());
+  } catch {
+    set("answer","No response from the local monitor. Check the connection and try again.");
+    set("source","");
+  } finally {
+    clearTimeout(timeout);
+    asking = false;
+    guideControls();
+  }
+}
+$("question").addEventListener("input",guideControls);
+$("askForm").addEventListener("submit",e => {e.preventDefault();const question=$("question").value.trim();if(question)askGuide({question});});
+for (const t of topics) t.addEventListener("click",() => askGuide({topic:t.dataset.topic}));
+
+let state = null, online = false, pending = "", timer, reader;
+function controls() {
+  const s = state || {};
+  const locked = !online || !!pending;
+  $("powerSwitch").disabled = locked;
+  guideControls();
+  $("check").disabled = $("bench").disabled = locked || !!s.off || !!s.check_running || !!s.bench_running;
+  set("check",s.check_running || pending === "check" ? "Checking…" : "Check now");
+  set("bench",s.bench_running || pending === "bench" ? "Measuring…" : list(s.local_results).length ? "Run again" : "Run benchmarks");
+}
+function render(s) {
+  if (!s || typeof s.off !== "boolean" || !s.vault || !s.agent) throw new Error("Incomplete status");
+  if(state && (state.off!==s.off || state.health_checked_at!==s.health_checked_at || state.bench_running!==s.bench_running || state.health_error!==s.health_error) && $("source").textContent) {
+    set("answer","Your status changed. Choose a topic to check the latest readings.");
+    set("source","");
+    for(const t of topics)t.classList.remove("active");
+  }
+  showIntegrity(s);
+  showResults(s);
+  showResearch(s);
+  showActivity(s);
+  note("switchWarning", s.switch_warning);
+  note("certWarning",s.cert_warning);
+  const pause = s.background_pause;
+  set("powerState", s.off ? "off" : "on");
+  let detail = "Background checks are enabled on this computer.";
+  if (s.off) detail = "Routing and new checks are off. The vault remains readable.";
+  else if (pause === "on battery") detail = "Background checks are paused until you plug in." + (s.battery_pct >= 0 ? " Battery " + count(s.battery_pct) + "%." : "");
+  else if (pause === "system under load") detail = "Background checks will resume when system load falls." + (s.load_pct >= 0 ? " Current load " + count(s.load_pct) + "%." : "");
+  else if (pause) detail = "Background checks paused · " + pause;
+  set("powerDetail",detail);
+  $("powerSwitch").setAttribute("aria-checked",String(!s.off));
+  set("version","ZChip Auto · " + (s.version || "local build"));
+  set("lastSeen","Updated " + new Date().toLocaleTimeString());
+  $("connection").className = "connection live";
+  set("connection","Connected");
+  state = s;
+  online = true;
+}
+async function poll() {
+  clearTimeout(timer);
+  if (pending || reader) return;
+  const request = new AbortController();
+  reader = request;
+  const timeout = setTimeout(() => request.abort(),8000);
+  try {
+    const response = await fetch("/api/status",{cache:"no-store",signal:request.signal});
+    if (!response.ok) throw new Error("Unavailable");
+    const snapshot = await response.json();
+    if (reader === request) render(snapshot);
+  } catch {
+    if (reader !== request) return;
+    online = false;
+    $("connection").className = "connection lost";
+    set("connection","Reconnecting…");
+    set("powerState","unreachable");
+    set("powerDetail","Check that ZChip is running. " + (state ? "Values below are from the last update." : "The monitor will retry automatically."));
+  } finally {
+    clearTimeout(timeout);
+    if (reader === request) {
+      reader = null;
+      controls();
+      timer = setTimeout(poll,state && (state.bench_running || state.check_running) ? 1000 : 3000);
+    }
+  }
+}
+async function change(action) {
+  if (!online || pending) return;
+  clearTimeout(timer);
+  if (reader) {
+    reader.abort();
+    reader = null;
+  }
+  pending = action;
+  controls();
+  note("actionError","");
+  const request = new AbortController();
+  const timeout = setTimeout(() => request.abort(),15000);
+  try {
+    const response = await fetch("/api/" + action,{method:"POST",signal:request.signal});
+    if (!response.ok) {
+      const message = (await response.text()).trim().slice(0,240);
+      note("actionError",message || "The service declined the request. Check the current status and try again.");
+    }
+  } catch {
+    note("actionError","Could not confirm the request. Check the updated status before trying again.");
+  } finally {
+    clearTimeout(timeout);
+    pending = "";
+    await poll();
+  }
+}
+$("powerSwitch").addEventListener("click",() => change(state.off ? "on" : "off"));
+$("check").addEventListener("click",() => change("check"));
+$("bench").addEventListener("click",() => change("bench"));
+poll();
+</script>
+</body>
+</html>

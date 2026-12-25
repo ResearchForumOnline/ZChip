@@ -47,7 +47,7 @@ type Certificate struct {
 // got into the file. (The zchip-auto copy of this file does not yet
 // have the cross-check; logged in BREAK.md as a backport candidate.)
 func (c Certificate) Valid() bool {
-	if c.Revoked || c.Ratio <= 1 || c.KernelMedianMs <= 0 || c.ControlMedianMs <= 0 {
+	if c.Revoked || c.Ratio <= 1 || c.KernelMedianMs <= 0 || c.ControlMedianMs <= c.KernelMedianMs {
 		return false
 	}
 	implied := c.ControlMedianMs / c.KernelMedianMs
@@ -89,7 +89,7 @@ func FindCertificates(cfg Config) string {
 func LoadCertStore(cfg Config) (*CertStore, error) {
 	path := FindCertificates(cfg)
 	store := &CertStore{Path: path, LoadedAt: time.Now()}
-	data, err := os.ReadFile(path)
+	data, err := readBoundedFile(path, maxCertificateBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return store, nil
 	}
@@ -103,11 +103,14 @@ func LoadCertStore(cfg Config) (*CertStore, error) {
 	return store, nil
 }
 
-// Lookup returns the valid certificate for a kernel on this machine
-// class, if one exists.
-func (s *CertStore) Lookup(kernel, machineClass string) (Certificate, bool) {
+// Lookup requires the exact measured workload. A certificate for one
+// input shape cannot authorise all uses of its kernel.
+func (s *CertStore) Lookup(kernel, workload, machineClass string) (Certificate, bool) {
+	if kernel == "" || workload == "" || machineClass == "" {
+		return Certificate{}, false
+	}
 	for _, c := range s.Certificates {
-		if c.Kernel == kernel && c.MachineClass == machineClass && c.Valid() {
+		if c.Kernel == kernel && c.Workload == workload && c.MachineClass == machineClass && c.Valid() {
 			return c, true
 		}
 	}

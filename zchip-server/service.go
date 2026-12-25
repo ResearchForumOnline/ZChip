@@ -53,7 +53,10 @@ type Service struct {
 // is malformed — a corrupt certificates file must never silently
 // become "no certificates" (break-it check B3).
 func NewService(cfg Config, cfgPath string, logger *log.Logger) (*Service, error) {
-	machineClassOverride = cfg.MachineClass
+	cfg = cfg.withDefaults()
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
 	s := &Service{cfg: cfg, cfgPath: cfgPath, log: logger, startedAt: time.Now(), vault: NewVault()}
 	if err := s.reloadStores(); err != nil {
 		return nil, err
@@ -80,7 +83,13 @@ func (s *Service) reloadStores() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.router = &Router{certs: certs, cal: cal, logPath: filepath.Join(dir, "decisions.jsonl")}
+	if s.router == nil {
+		s.router = &Router{machineClass: s.cfg.MachineClass, logPath: filepath.Join(dir, "decisions.jsonl")}
+	}
+	// Preserve routing counters and recent decisions across scheduled reloads.
+	s.router.mu.Lock()
+	s.router.certs, s.router.cal = certs, cal
+	s.router.mu.Unlock()
 	s.certsValid = certs.Count()
 	s.certsTotal = len(certs.Certificates)
 	return nil
@@ -183,7 +192,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("binding status endpoint %s: %w", s.cfg.StatusAddr, err)
 	}
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: s.localHandler(mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

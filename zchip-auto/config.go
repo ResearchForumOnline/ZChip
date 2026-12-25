@@ -13,19 +13,20 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
 var errShortBuffer = errors.New("buffer too short for declared word count")
 
-// AppVersion is the skeleton version. It is not a release version and
-// carries no performance claims.
-const AppVersion = "0.1.0-dev"
+// AppVersion identifies this release.
+const AppVersion = "0.2.0"
 
-// Config holds every tunable the skeleton exposes. All fields have
+// Config holds every tunable ZChip Auto exposes. All fields have
 // working defaults (see DefaultConfig).
 type Config struct {
 	// StatusAddr is the loopback address of the local status page.
@@ -34,8 +35,7 @@ type Config struct {
 	// means zero-config discovery (see agent.go).
 	AgentWeightsPath string `json:"agent_weights_path"`
 	// CertificatesPath optionally pins the router certificates file.
-	// Empty means the certificates.json beside the executable, then
-	// the data directory.
+	// The default search order is user data, executable, embedded.
 	CertificatesPath string `json:"certificates_path"`
 	// DataDir relocates the per-user data directory. It is honoured
 	// from a config.json beside the executable (the bootstrap
@@ -65,6 +65,24 @@ func DefaultConfig() Config {
 	}
 }
 
+// The status command and the server must agree on one local address.
+// Resolve the conventional localhost alias here without consulting DNS.
+func (cfg *Config) normalizeStatusAddr() error {
+	addr := cfg.StatusAddr
+	if addr == "" {
+		addr = DefaultConfig().StatusAddr
+	}
+	if port, ok := strings.CutPrefix(addr, "localhost:"); ok {
+		addr = "127.0.0.1:" + port
+	}
+	ap, err := netip.ParseAddrPort(addr)
+	if err != nil || !ap.Addr().IsLoopback() || ap.Addr().Zone() != "" || ap.Port() == 0 {
+		return errors.New("status_addr must be a loopback address and port, e.g. 127.0.0.1:38114 or [::1]:38114")
+	}
+	cfg.StatusAddr = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()).String()
+	return nil
+}
+
 // dataDirOverride, when non-empty, IS the data directory. It is
 // initialised from the ZCHIP_DATA_DIR environment variable and may
 // be set directly by the self-test for isolation. An explicit
@@ -88,7 +106,7 @@ type bootstrapConfig struct {
 // directory's own config load is where parse errors are reported.
 func loadBootstrapConfig(dir string) bootstrapConfig {
 	var bc bootstrapConfig
-	data, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	data, err := readBoundedFile(filepath.Join(dir, "config.json"), maxConfigBytes)
 	if err != nil {
 		return bc
 	}
@@ -194,18 +212,18 @@ func adoptLegacyStateFrom(dir string, sources []string) []string {
 			if _, err := os.Stat(dst); err == nil {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(src, name))
+			data, err := readBoundedFile(filepath.Join(src, name), legacyFileLimit(name))
 			if err != nil {
 				continue
 			}
-			if err := os.WriteFile(dst, data, 0o644); err != nil {
+			if err := writeLegacyCopy(dst, data); err != nil {
 				continue
 			}
 			log.Printf("zchip: adopted legacy %s from %s (copied; the original was left in place)", name, src)
 			adopted = append(adopted, name)
 		}
 	}
-	_ = os.WriteFile(marker, []byte("legacy state adoption ran "+time.Now().Format(time.RFC3339)+"\n"), 0o644)
+	_ = writeLegacyCopy(marker, []byte("legacy state adoption ran "+time.Now().Format(time.RFC3339)+"\n"))
 	return adopted
 }
 
@@ -232,7 +250,7 @@ func LoadConfig() (Config, string, error) {
 		return cfg, "", err
 	}
 	path := filepath.Join(dir, "config.json")
-	data, err := os.ReadFile(path)
+	data, err := readBoundedFile(path, maxConfigBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return cfg, path, nil
 	}
@@ -242,8 +260,8 @@ func LoadConfig() (Config, string, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return cfg, path, fmt.Errorf("parsing %s: %w", path, err)
 	}
-	if cfg.StatusAddr == "" {
-		cfg.StatusAddr = DefaultConfig().StatusAddr
+	if err := cfg.normalizeStatusAddr(); err != nil {
+		return cfg, path, fmt.Errorf("parsing %s: %w", path, err)
 	}
 	if cfg.ScrubIntervalSeconds <= 0 {
 		cfg.ScrubIntervalSeconds = DefaultConfig().ScrubIntervalSeconds

@@ -1,0 +1,909 @@
+{
+  "words": 5623808,
+  "bytes": 9841664,
+  "input_sha256": "00ebf7529feb721d893be7dce2a6b5ca4c2b208ebd3d75fdbd525687daa54a11",
+  "executables": {
+    "handover": "0583243966a7c264eb6a38391b92174dd9ae6596410c7f674177a8db2994545c",
+    "candidate": "677edec89d5bf178c5e91644babaaeb4a569f6f4463db124aa3873daddae8519"
+  },
+  "damaged_sha256": "0dd6751db9445f343afcfbb4761adf3797f3d1388f4bf2d124a6cc20a73618ab",
+  "clean": {
+    "samples": {
+      "handover": [
+        {
+          "ms": 88.1096,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 91.9743,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 88.4246,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 86.3865,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 84.4152,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 92.8579,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 99.4493,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 234.2924,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 210.8531,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 156.022,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 159.9241,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 93.3382,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 103.9328,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 81.4031,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 86.5096,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        }
+      ],
+      "candidate": [
+        {
+          "ms": 61.9496,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 48.8893,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 55.5307,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 55.7287,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 66.6697,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 51.552,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 69.1269,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 94.0264,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 82.4648,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 87.9795,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 51.2665,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 74.1425,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 51.9763,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 55.7177,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        },
+        {
+          "ms": 53.7839,
+          "code": 0,
+          "counts": [
+            5623808,
+            0,
+            0,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": true
+        }
+      ]
+    },
+    "median_ms": {
+      "handover": 92.8579,
+      "candidate": 55.7287
+    },
+    "ratio": 1.666249167843499,
+    "paired_wins": 15
+  },
+  "sparse": {
+    "samples": {
+      "handover": [
+        {
+          "ms": 141.8678,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 106.3857,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 109.276,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 167.8809,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 152.2672,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 111.9564,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 112.6774,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 126.1307,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 113.5186,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 127.0539,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 279.717,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 134.0848,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 134.7839,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 202.2594,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 117.9536,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 0,
+          "exact": true,
+          "unchanged": false
+        }
+      ],
+      "candidate": [
+        {
+          "ms": 275.1848,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 206.6863,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 283.1654,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 210.9912,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 312.4473,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 279.1375,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 177.2329,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 186.4477,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 216.904,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 218.5135,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 165.2986,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 184.2306,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 224.671,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 279.4404,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        },
+        {
+          "ms": 550.2132,
+          "code": 0,
+          "counts": [
+            5618184,
+            5624,
+            5624,
+            0
+          ],
+          "backups": 1,
+          "exact": true,
+          "unchanged": false
+        }
+      ]
+    },
+    "median_ms": {
+      "handover": 127.0539,
+      "candidate": 218.5135
+    },
+    "ratio": 0.5814464552533367,
+    "paired_wins": 1
+  },
+  "controls": {
+    "trailing": {
+      "handover": {
+        "code": 0,
+        "counts": [
+          5623808,
+          0,
+          0,
+          0
+        ],
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      },
+      "candidate": {
+        "code": 1,
+        "counts": null,
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      }
+    },
+    "truncated": {
+      "handover": {
+        "code": 1,
+        "counts": null,
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      },
+      "candidate": {
+        "code": 1,
+        "counts": null,
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      }
+    },
+    "mixed": {
+      "handover": {
+        "code": 1,
+        "counts": [
+          5618183,
+          5625,
+          5624,
+          1
+        ],
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      },
+      "candidate": {
+        "code": 1,
+        "counts": [
+          5618183,
+          5625,
+          5624,
+          1
+        ],
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      }
+    },
+    "valid_substitution": {
+      "handover": {
+        "code": 0,
+        "counts": [
+          5623808,
+          0,
+          0,
+          0
+        ],
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      },
+      "candidate": {
+        "code": 0,
+        "counts": [
+          5623808,
+          0,
+          0,
+          0
+        ],
+        "backups": 0,
+        "exact": false,
+        "unchanged": true
+      }
+    }
+  }
+}

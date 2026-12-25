@@ -1,4 +1,4 @@
-// ZChip Auto — Server edition (skeleton build).
+// ZChip Auto — Server edition.
 //
 // The headless, always-on member of the ZChip Auto family: same
 // engine contract as the tray edition (certificates or it does not
@@ -25,7 +25,7 @@ import (
 )
 
 func usage(out io.Writer) {
-	fmt.Fprintf(out, `zchip-server %s (ZChip Auto — Server edition, skeleton build)
+	fmt.Fprintf(out, `zchip-server %s (ZChip Auto — Server edition)
 
 Usage:
   zchip-server serve [-config PATH] [-data-dir DIR]
@@ -41,6 +41,9 @@ Usage:
   zchip-server certs [-config PATH] [-data-dir DIR]
                             List the certificates on disk and which
                             are currently valid.
+  zchip-server vault scan FILE WORDS
+                            Read-only packed V14 scan. Exit 0 clean,
+                            3 recoverable, 1 rejected or read error.
   zchip-server self-test    Run the built-in checks (codebook,
                             config, certificates, agent loader,
                             vault, router, the service over HTTP).
@@ -71,6 +74,12 @@ func main() {
 		os.Exit(cmdServe(args))
 	case "route":
 		os.Exit(cmdRoute(args))
+	case "vault":
+		if len(args) > 0 && args[0] == "scan" {
+			os.Exit(cmdScan(args[1:]))
+		}
+		fmt.Fprintln(os.Stderr, "usage: zchip-server vault scan FILE WORDS")
+		os.Exit(2)
 	case "certs":
 		os.Exit(cmdCerts(args))
 	case "self-test":
@@ -154,7 +163,6 @@ func cmdRoute(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: zchip-server route KERNEL WORKLOAD")
 		return 2
 	}
-	machineClassOverride = cfg.MachineClass
 	certs, err := LoadCertStore(Config{CertificatesPath: cfg.CertificatesPath})
 	if err != nil {
 		fatal(err)
@@ -167,7 +175,7 @@ func cmdRoute(args []string) int {
 	if err != nil {
 		fatal(err)
 	}
-	r := &Router{certs: certs, cal: cal, logPath: dir + string(os.PathSeparator) + "decisions.jsonl"}
+	r := &Router{machineClass: cfg.MachineClass, certs: certs, cal: cal, logPath: dir + string(os.PathSeparator) + "decisions.jsonl"}
 	d := r.Decide(rest[0], rest[1])
 	fmt.Printf("routed=%v — %s\n", d.Routed, d.Reason)
 	return 0

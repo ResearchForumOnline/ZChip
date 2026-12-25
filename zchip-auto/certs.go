@@ -7,10 +7,7 @@ package main
 // machine, the date, and the protocol item the measurement descends
 // from.
 //
-// THIS FILE SHIPS EMPTY OF SPEED CLAIMS. Certificates are filled in
-// only from measured ZChip Code results (the P8 hunt and its
-// successors). Until a certificate exists, the router routes nothing
-// for speed — that is the design working, not a missing feature.
+// A local store, even an empty one, overrides the bundled measurements.
 
 import (
 	"encoding/json"
@@ -48,7 +45,7 @@ type Certificate struct {
 // edition originally checked ratio > 1 only; zchip-server shipped
 // with the cross-check, and the two editions must not diverge.)
 func (c Certificate) Valid() bool {
-	if c.Revoked || c.Ratio <= 1 || c.KernelMedianMs <= 0 || c.ControlMedianMs <= 0 {
+	if c.Revoked || c.Ratio <= 1 || c.KernelMedianMs <= 0 || c.ControlMedianMs <= c.KernelMedianMs {
 		return false
 	}
 	implied := c.ControlMedianMs / c.KernelMedianMs
@@ -66,37 +63,38 @@ type CertStore struct {
 	LoadedAt     time.Time     `json:"-"`
 }
 
-// FindCertificates locates the certificates file: config override,
-// beside the executable, then the data directory.
-func FindCertificates(cfg Config) string {
-	candidates := []string{}
+// An explicitly configured file must be readable. Otherwise prefer the
+// per-user store, then deployed files, and finally the bundled record.
+func certificateData(cfg Config) ([]byte, string, error) {
 	if cfg.CertificatesPath != "" {
-		candidates = append(candidates, cfg.CertificatesPath)
+		data, err := readBoundedFile(cfg.CertificatesPath, maxCertificateBytes)
+		return data, cfg.CertificatesPath, err
 	}
-	candidates = append(candidates, filepath.Join(exeDir(), "certificates.json"))
-	if dir, err := DataDir(); err == nil {
-		candidates = append(candidates, filepath.Join(dir, "certificates.json"))
+	dir, err := DataDir()
+	if err != nil {
+		return nil, "", err
 	}
-	for _, c := range candidates {
-		if _, err := os.Stat(c); err == nil {
-			return c
+	dirs := []string{dir}
+	if exe, err := os.Executable(); err == nil && filepath.IsAbs(exe) {
+		dirs = append(dirs, filepath.Dir(exe))
+	}
+	for _, dir := range dirs {
+		path := filepath.Join(dir, "certificates.json")
+		data, err := readBoundedFile(path, maxCertificateBytes)
+		if !errors.Is(err, os.ErrNotExist) {
+			return data, path, err
 		}
 	}
-	return candidates[0] // default location, may not exist yet
+	return stockCertificates, "embedded:certificates.json", nil
 }
 
-// LoadCertStore reads the certificates file. A missing file is an
-// empty store, not an error: no certificates, no routes.
+// LoadCertStore never overwrites local records.
 func LoadCertStore(cfg Config) (*CertStore, error) {
-	path := FindCertificates(cfg)
-	store := &CertStore{Path: path, LoadedAt: time.Now()}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return store, nil
-	}
+	data, path, err := certificateData(cfg)
 	if err != nil {
 		return nil, err
 	}
+	store := &CertStore{LoadedAt: time.Now()}
 	if err := json.Unmarshal(data, store); err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", path, err)
 	}
@@ -104,11 +102,14 @@ func LoadCertStore(cfg Config) (*CertStore, error) {
 	return store, nil
 }
 
-// Lookup returns the valid certificate for a kernel on this machine
-// class, if one exists.
-func (s *CertStore) Lookup(kernel, machineClass string) (Certificate, bool) {
+// Lookup requires the exact measured workload. A certificate for one
+// input shape cannot authorise all uses of its kernel.
+func (s *CertStore) Lookup(kernel, workload, machineClass string) (Certificate, bool) {
+	if kernel == "" || workload == "" || machineClass == "" {
+		return Certificate{}, false
+	}
 	for _, c := range s.Certificates {
-		if c.Kernel == kernel && c.MachineClass == machineClass && c.Valid() {
+		if c.Kernel == kernel && c.Workload == workload && c.MachineClass == machineClass && c.Valid() {
 			return c, true
 		}
 	}

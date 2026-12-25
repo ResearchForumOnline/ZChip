@@ -1,0 +1,9 @@
+*.v14 binary
+*.html text eol=lf
+*.json text eol=lf
+*.go text eol=lf
+*.py text eol=lf
+*.png binary
+*.pdf binary
+*.txt text eol=lf
+*.md text eol=lf

@@ -8,17 +8,24 @@ package main
 // the user's own browser on the user's own machine.
 
 import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/base64"
 	"encoding/json"
-	"fmt"
-	"html"
+	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
 // StatusSnapshot is the JSON form of everything the page shows.
 type StatusSnapshot struct {
+	Health
+	CertificatesList []Certificate `json:"certificates_list"`
 	Version          string        `json:"version"`
 	Off              bool          `json:"off"`
+	SwitchWarning    string        `json:"switch_warning,omitempty"`
 	Pause            string        `json:"background_pause"`
 	OnBattery        bool          `json:"on_battery"`
 	BatteryPct       int           `json:"battery_pct"`
@@ -35,17 +42,35 @@ type StatusSnapshot struct {
 
 func (s *Service) snapshot() StatusSnapshot {
 	routed, fellBack, recent := s.router.Stats()
+	certs := s.router.records()
+	off, err := loadOff()
+	var warning string
+	if err != nil {
+		warning = "Could not read the saved switch. ZChip is paused until you save a new choice."
+	}
+	s.mu.Lock()
 	agent := s.agentStatus
 	agent.Path = s.agentPath
-	return StatusSnapshot{
+	power, load := s.power, s.loadPct
+	health := s.health
+	health.Notes = append([]RepairNote(nil), health.Notes...)
+	s.mu.Unlock()
+	var valid []Certificate
+	for _, cert := range certs.Certificates {
+		if cert.Valid() {
+			valid = append(valid, cert)
+		}
+	}
+	return StatusSnapshot{Health: health, CertificatesList: valid,
 		Version:          AppVersion,
-		Off:              s.IsOff(),
-		Pause:            string(s.PauseState()),
-		OnBattery:        s.power.OnBattery,
-		BatteryPct:       s.power.BatteryPct,
-		LoadPct:          s.loadPct,
-		Certificates:     s.certs.Count(),
-		CertificatesPath: s.certs.Path,
+		Off:              off,
+		SwitchWarning:    warning,
+		Pause:            string(backgroundPause(off, power, load)),
+		OnBattery:        power.OnBattery,
+		BatteryPct:       power.BatteryPct,
+		LoadPct:          load,
+		Certificates:     certs.Count(),
+		CertificatesPath: certs.Path,
 		Routed:           routed,
 		FellBack:         fellBack,
 		Vault:            s.vault.Counters(),
@@ -57,79 +82,121 @@ func (s *Service) snapshot() StatusSnapshot {
 }
 
 func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/api/status" {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.snapshot())
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; script-src 'sha256-"+monitorHash+"'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	// Only serve the address we opened. A browser can omit the default port.
+	host := strings.TrimSuffix(s.cfg.StatusAddr, ":80")
+	if r.Host != host && r.Host != s.cfg.StatusAddr {
+		http.Error(w, "invalid dashboard host", http.StatusForbidden)
 		return
 	}
-	if r.URL.Path == "/api/off" && r.Method == http.MethodPost {
-		s.SetOff(true)
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+	switch r.URL.Path {
+	case "/", "/api/status", "/zchip.png":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.URL.Path == "/zchip.png" {
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(monitorLogo)
+			return
+		}
+		if r.URL.Path == "/api/status" {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(s.snapshot())
+			return
+		}
+	case "/api/on", "/api/off", "/api/bench", "/api/check", "/api/ask", "/api/route":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		site := r.Header.Get("Sec-Fetch-Site")
+		if r.Header.Get("Origin") != "http://"+host || (site != "" && site != "same-origin") {
+			http.Error(w, "use the local dashboard to make changes", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == "/api/route" {
+			var req struct {
+				Kernel   string `json:"kernel"`
+				Workload string `json:"workload"`
+			}
+			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+			if err != nil || json.Unmarshal(raw, &req) != nil || len(req.Kernel) > 128 || len(req.Workload) > 1024 || strings.TrimSpace(req.Kernel) == "" || strings.TrimSpace(req.Workload) == "" {
+				http.Error(w, "Expected a kernel and workload.", http.StatusBadRequest)
+				return
+			}
+			if err := s.router.Reload(s.cfg); err != nil {
+				s.router.update(&CertStore{}, &Calibration{})
+			}
+			d := s.router.Decide(req.Kernel, req.Workload)
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(d)
+			return
+		}
+		if r.URL.Path == "/api/ask" {
+			var input struct {
+				Question string `json:"question"`
+				Topic    string `json:"topic"`
+			}
+			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+			if err != nil || json.Unmarshal(raw, &input) != nil || len(input.Question) > 180 || len(input.Topic) > 24 || (strings.TrimSpace(input.Question) == "") == (strings.TrimSpace(input.Topic) == "") {
+				http.Error(w, "Choose a topic or ask one short question (up to 180 bytes).", http.StatusBadRequest)
+				return
+			}
+			var answer AskAnswer
+			if input.Topic != "" {
+				answer = s.explainTopic(input.Topic)
+			} else {
+				answer = s.ask(input.Question)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(answer)
+			return
+		}
+		if r.URL.Path == "/api/bench" || r.URL.Path == "/api/check" {
+			if !s.beginJob(r.URL.Path == "/api/bench") {
+				http.Error(w, "ZChip is off or another check is in progress.", http.StatusConflict)
+				return
+			}
+		} else if err := s.SetOff(r.URL.Path == "/api/off"); err != nil {
+			http.Error(w, "Could not save the switch. Check access to the ZChip data folder.", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
-	}
-	if r.URL.Path == "/api/on" && r.Method == http.MethodPost {
-		s.SetOff(false)
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	if r.URL.Path == "/api/bench" && r.Method == http.MethodPost {
-		go s.runBench()
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	if r.URL.Path != "/" {
+	default:
 		http.NotFound(w, r)
 		return
 	}
-	snap := s.snapshot()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<title>ZChip status</title>
-<style>body{font-family:system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em}
-table{border-collapse:collapse}td,th{border:1px solid #999;padding:.3em .7em;text-align:left}
-.off{color:#b00}.on{color:#070}</style></head><body>
-<h1>ZChip</h1>
-<p>Version %s &middot; machine class %s</p>
-<h2>Switch</h2>
-`, html.EscapeString(snap.Version), html.EscapeString(MachineClass()))
-	if snap.Off {
-		fmt.Fprintf(w, `<p class="off"><strong>ZChip is OFF.</strong> Routing and background work are stopped. The vault stays readable.</p>
-<form method="post" action="/api/on"><button>Turn ZChip on</button></form>`)
-	} else {
-		fmt.Fprintf(w, `<p class="on"><strong>ZChip is on.</strong></p>
-<form method="post" action="/api/off"><button>Turn ZChip off</button></form>`)
+	w.Write(monitorHTML)
+}
+
+//go:embed zchip.png
+var monitorLogo []byte
+
+//go:embed monitor.html
+var monitorHTML []byte
+
+// Browsers normalize CRLF in inline script text before enforcing CSP.
+var monitorHash = func() string {
+	_, tail, _ := bytes.Cut(monitorHTML, []byte("<script>"))
+	js, _, _ := bytes.Cut(tail, []byte("</script>"))
+	digest := sha256.Sum256(bytes.ReplaceAll(js, []byte("\r\n"), []byte("\n")))
+	return base64.StdEncoding.EncodeToString(digest[:])
+}()
+
+func existingMonitor(addr string) bool {
+	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	r, err := client.Get("http://" + addr + "/api/status")
+	if err != nil {
+		return false
 	}
-	fmt.Fprintf(w, `
-<h2>Background work</h2>
-<p>Pause state: <strong>%s</strong> &middot; on battery: %v (battery %d%%) &middot; load: %d%%</p>
-<h2>Routing</h2>
-<p>Valid certificates: <strong>%d</strong> (file: %s)<br>
-Routed operations: %d &middot; fell back to the normal path: %d</p>
-<p>With no certificate and no local calibration win, everything falls back — that is the router contract working.</p>
-<form method="post" action="/api/bench"><button>Run benchmark on this machine</button></form>
-<h2>V14 vault</h2>
-<table><tr><th>Valid words</th><th>Detected</th><th>Recovered</th><th>Rejected</th><th>Files scrubbed</th></tr>
-<tr><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td></tr></table>
-<h2>Embedded agent</h2>
-<p>Mode: <strong>%s</strong> — %s</p>
-<p>Tensors: %d &middot; values: %d &middot; words valid %d, recovered %d, rejected %d</p>
-<h2>Recent routing decisions</h2>
-<table><tr><th>Time</th><th>Kernel</th><th>Workload</th><th>Routed</th><th>Reason</th></tr>
-`,
-		html.EscapeString(snap.Pause), snap.OnBattery, snap.BatteryPct, snap.LoadPct,
-		snap.Certificates, html.EscapeString(snap.CertificatesPath),
-		snap.Routed, snap.FellBack,
-		snap.Vault.Valid, snap.Vault.Detected, snap.Vault.Recovered, snap.Vault.Rejected, snap.Vault.Files,
-		html.EscapeString(string(snap.Agent.Mode)), html.EscapeString(snap.Agent.Reason),
-		snap.Agent.Tensors, snap.Agent.Values, snap.Agent.Valid, snap.Agent.Recovered, snap.Agent.Rejected,
-	)
-	for _, d := range snap.Decisions {
-		fmt.Fprintf(w, "<tr><td>%s</td><td>%s</td><td>%s</td><td>%v</td><td>%s</td></tr>\n",
-			d.Time.Format(time.TimeOnly), html.EscapeString(d.Kernel),
-			html.EscapeString(d.Workload), d.Routed, html.EscapeString(d.Reason))
-	}
-	fmt.Fprintf(w, `</table>
-<p><small>%s</small></p>
-</body></html>`, html.EscapeString(snap.Note))
+	defer r.Body.Close()
+	var s StatusSnapshot
+	return r.StatusCode == 200 && json.NewDecoder(io.LimitReader(r.Body, 16<<20)).Decode(&s) == nil && s.Version == AppVersion && s.Agent.Mode != ""
 }

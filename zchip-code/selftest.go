@@ -97,6 +97,7 @@ func runSelfTest(cfg Config) int {
 		err == nil && code == 7 && strings.Contains(out, "fakemath:fail"),
 		fmt.Sprintf("code=%d out=%q err=%v", code, strings.TrimSpace(out), err))
 
+	t.check("64 V14 phase readouts reconstruct with fixed budgets", phaseCheck(), "")
 	if t.failures == 0 {
 		fmt.Println("self-test: all checks passed")
 		return 0

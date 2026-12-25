@@ -4,8 +4,8 @@ package main
 //
 // This is the functional behaviour P2 and P3 already proved: words in
 // a stored stream are validated on read; damage within two bit flips
-// is uniquely recovered; anything further is a strict reject, never a
-// best guess. Following the FR-FP4 reporting discipline adopted in
+// is uniquely recovered. Inputs outside every codeword's recovery
+// radius are rejected. Following the FR-FP4 reporting discipline in
 // ARCHITECTURE.md section 3.2, detected / recovered / rejected are
 // three separate counters everywhere they appear.
 //
@@ -15,12 +15,14 @@ package main
 // (in a full vault file it comes from the file's own header).
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 )
 
@@ -144,25 +146,10 @@ func ScrubWordsAssigned(words []uint16, assign []uint8) VaultCounters {
 // reported in the returned counters and left as they are. The repair
 // write only happens when at least one word was recovered and no
 // word was rejected — a file with a reject is never silently
-// rewritten.
+// rewritten. A successful repair leaves the original in a unique
+// <filename>.bak-* file in the same directory.
 func ScrubPackedFile(path string, wordCount int) (VaultCounters, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return VaultCounters{}, err
-	}
-	words, err := UnpackWords(data, wordCount)
-	if err != nil {
-		return VaultCounters{}, fmt.Errorf("unpacking %s: %w", path, err)
-	}
-	c := ScrubWords(words)
-	c.Files = 1
-	c.Bytes = int64(len(data))
-	if c.Recovered > 0 && c.Rejected == 0 {
-		if err := os.WriteFile(path, PackWords(words), 0o644); err != nil {
-			return c, fmt.Errorf("writing repaired %s: %w", path, err)
-		}
-	}
-	return c, nil
+	return scrubPacked(path, wordCount, packedLayout{})
 }
 
 // ScrubPackedFileV2 scrubs a stored form v2 packed word file: the
@@ -175,52 +162,189 @@ func ScrubPackedFile(path string, wordCount int) (VaultCounters, error) {
 // table. The repair rule is the v1 rule: the file is rewritten only
 // when at least one word was recovered and none was rejected.
 func ScrubPackedFileV2(path string, wordCount int, rowLen []int, roleMapBits []byte) (VaultCounters, error) {
+	if wordCount < 0 {
+		return VaultCounters{}, fmt.Errorf("negative word count %d", wordCount)
+	}
 	if len(roleMapBits) < (len(rowLen)+7)/8 {
 		return VaultCounters{}, fmt.Errorf("role map too short: %d bytes for %d rows", len(roleMapBits), len(rowLen))
 	}
 	total := 0
 	for r, n := range rowLen {
-		if n < 0 {
-			return VaultCounters{}, fmt.Errorf("row %d has negative length %d", r, n)
+		if n < 0 || n > wordCount-total {
+			return VaultCounters{}, fmt.Errorf("row %d has invalid length %d for %d remaining words", r, n, wordCount-total)
 		}
 		total += n
 	}
 	if total != wordCount {
 		return VaultCounters{}, fmt.Errorf("row lengths total %d words, caller supplied %d", total, wordCount)
 	}
+	return scrubPacked(path, wordCount, packedLayout{rows: rowLen, roles: roleMapBits})
+}
+
+// Require a whole packed stream. With a smaller caller-supplied
+// count, re-packing just the prefix would destroy the suffix.
+func scrubPacked(path string, n int, layout packedLayout) (VaultCounters, error) {
+	want, err := packedSize(n)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	if !info.Mode().IsRegular() || info.Size() != int64(want) {
+		return VaultCounters{}, fmt.Errorf("%s: expected a regular file of exactly %d bytes for %d words", path, want, n)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return VaultCounters{}, err
 	}
-	words, err := UnpackWords(data, wordCount)
-	if err != nil {
-		return VaultCounters{}, fmt.Errorf("unpacking %s: %w", path, err)
+	if err := checkPackedSize(data, n); err != nil {
+		return VaultCounters{}, fmt.Errorf("%s: %w", path, err)
 	}
-	var c VaultCounters
-	off := 0
-	for r, n := range rowLen {
-		cb := int((roleMapBits[r/8] >> uint(r%8)) & 1)
-		scrubSpan(&c, words[off:off+n], cb)
-		off += n
-	}
+	c := layout.scan(data, n, nil)
 	c.Files = 1
 	c.Bytes = int64(len(data))
-	if c.Recovered > 0 && c.Rejected == 0 {
-		if err := os.WriteFile(path, PackWords(words), 0o644); err != nil {
-			return c, fmt.Errorf("writing repaired %s: %w", path, err)
-		}
+	if c.Recovered == 0 || c.Rejected != 0 {
+		return c, nil
+	}
+	// Allocate a second packed buffer only when a complete repair is
+	// possible. The original stays intact for verification and backup.
+	repaired := bytes.Clone(data)
+	layout.scan(data, n, repaired)
+	if check := layout.scan(repaired, n, nil); check.Valid != int64(n) || check.Detected != 0 {
+		return c, fmt.Errorf("%s: repaired words failed validation", path)
+	}
+	if err := replacePacked(path, info, data, repaired); err != nil {
+		return c, fmt.Errorf("repairing %s: %w", path, err)
 	}
 	return c, nil
+}
+
+// Check the actual bytes on disk without allocating another file-sized slice.
+func verifyPackedCopy(path string, data []byte) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return verifyPackedHandle(f, data)
+}
+func verifyPackedHandle(f *os.File, data []byte) error {
+	path := f.Name()
+	// Compare directly against the buffer already in memory. This avoids
+	// hashing both the source and the staged copy, and includes the EOF.
+	buf := make([]byte, min(len(data), 256<<10))
+	for len(data) > 0 {
+		n := min(len(data), len(buf))
+		if _, err := io.ReadFull(f, buf[:n]); err != nil {
+			return err
+		}
+		if !bytes.Equal(buf[:n], data[:n]) {
+			return fmt.Errorf("%s: contents changed during repair", path)
+		}
+		data = data[n:]
+	}
+	var extra [1]byte
+	if n, err := f.Read(extra[:]); n != 0 || err != io.EOF {
+		return fmt.Errorf("%s: expected end of file", path)
+	}
+	return nil
+}
+
+// CreateTemp uses exclusive creation, so prior backups cannot be overwritten.
+func stagePacked(dir, pattern string, data []byte) (string, error) {
+	f, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	if _, err = f.Write(data); err == nil {
+		err = f.Sync()
+	}
+	if err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err == nil {
+		err = verifyPackedHandle(f, data)
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// The only write to the live path is a same-directory rename, after both
+// copies are complete. Refuse stale input, including same-size edits.
+func replacePacked(path string, info os.FileInfo, original, repaired []byte) error {
+	if info.Mode().Perm()&0222 == 0 {
+		return fmt.Errorf("read-only target")
+	}
+	// Directory write access alone must not bypass a file's write restrictions.
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	tmp, err := stagePacked(dir, ".zchip-repair-*", repaired)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	if err := os.Chmod(tmp, info.Mode().Perm()); err != nil {
+		return err
+	}
+	backup, guard := linkOriginal(path, tmp, info)
+	if guard == nil {
+		backup, err = stagePacked(dir, filepath.Base(path)+".bak-*", original)
+		if err != nil {
+			return fmt.Errorf("saving original: %w", err)
+		}
+	}
+	if err := verifyPackedCopy(path, original); err != nil {
+		if guard != nil {
+			guard.Close()
+		}
+		os.Remove(backup)
+		return err
+	}
+	current, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, current) || current.Mode() != info.Mode() || !current.ModTime().Equal(info.ModTime()) {
+		if guard != nil {
+			guard.Close()
+		}
+		os.Remove(backup)
+		return fmt.Errorf("target changed during repair")
+	}
+	// Windows requires the target handle to close before replacement.
+	if guard != nil {
+		guard.Close()
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		// A scheduled scrub may retry indefinitely. Avoid accumulating
+		// duplicate backups if the original is still in place.
+		if verifyPackedCopy(path, original) == nil {
+			os.Remove(backup)
+			return err
+		}
+		return fmt.Errorf("replacement failed (backup at %s): %w", backup, err)
+	}
+	return nil
 }
 
 // ScrubAgentWeights runs the vault check over the agent's own
 // weights file (AGENT.md section 3: the product protects its own
 // brain first). It verifies without decoding the whole model: every
-// tensor's words are unpacked, validated, recovered where possible,
-// and counted. A reject anywhere is reported, not repaired — the
-// agent file is replaced only by an update, never edited in place.
+// tensor's words are checked directly in the packed representation.
+// This check reports counts only. It never changes the agent file.
 func ScrubAgentWeights(path string) (VaultCounters, error) {
-	data, err := os.ReadFile(path)
+	data, err := readMindFile(path)
 	if err != nil {
 		return VaultCounters{}, err
 	}
@@ -228,12 +352,15 @@ func ScrubAgentWeights(path string) (VaultCounters, error) {
 		return VaultCounters{}, fmt.Errorf("%s: not a ZCMIND14 file", path)
 	}
 	hlen := int(binary.LittleEndian.Uint32(data[8:12]))
-	if 12+hlen > len(data) {
+	if hlen < 0 || hlen > len(data)-12 {
 		return VaultCounters{}, fmt.Errorf("%s: header overruns file", path)
 	}
 	var header mindHeader
 	if err := json.Unmarshal(data[12:12+hlen], &header); err != nil {
 		return VaultCounters{}, err
+	}
+	if header.Format != 1 {
+		return VaultCounters{}, fmt.Errorf("%s: unsupported format version %d", path, header.Format)
 	}
 	if err := validateMindHeader(header); err != nil {
 		return VaultCounters{}, fmt.Errorf("%s: %w", path, err)
@@ -244,34 +371,30 @@ func ScrubAgentWeights(path string) (VaultCounters, error) {
 	total.Bytes = int64(len(data))
 	off := 0
 	for _, t := range header.Tensors {
+		if t.Rows*4 > len(body)-off {
+			return total, fmt.Errorf("%s: body too short for scale table of %s", path, t.Name)
+		}
+		if !finiteScaleTable(body[off : off+t.Rows*4]) {
+			return total, fmt.Errorf("%s: non-finite scale in %s", path, t.Name)
+		}
 		off += t.Rows * 4
 		packedBytes := (t.Count*14 + 7) / 8
-		if off+packedBytes > len(body) {
+		if packedBytes > len(body)-off {
 			return total, fmt.Errorf("%s: body too short for %s", path, t.Name)
 		}
-		words, err := UnpackWords(body[off:off+packedBytes], t.Count)
-		if err != nil {
+		// Keep partial counts consistent if a later tensor is truncated.
+		if err := checkPackedSize(body[off:off+packedBytes], t.Count); err != nil {
 			return total, err
 		}
+		split := &total.ByCodebook[CodebookV14]
+		scanPackedSpan(body[off:off+packedBytes], 0, t.Count, CodebookV14, split, nil)
+		total.Valid, total.Detected = split.Valid, split.Detected
+		total.Recovered, total.Rejected = split.Recovered, split.Rejected
 		off += packedBytes
-		for _, w := range words {
-			switch {
-			case Valid14(w):
-				total.Valid++
-			default:
-				total.Detected++
-				if Recover14(w) >= 0 {
-					total.Recovered++
-				} else {
-					total.Rejected++
-				}
-			}
-		}
 	}
-	// The agent weights format assigns every word to V14.
-	total.ByCodebook[CodebookV14] = CodebookCounters{
-		Valid: total.Valid, Detected: total.Detected,
-		Recovered: total.Recovered, Rejected: total.Rejected}
+	if off != len(body) {
+		return total, fmt.Errorf("unexpected data after final tensor")
+	}
 	return total, nil
 }
 

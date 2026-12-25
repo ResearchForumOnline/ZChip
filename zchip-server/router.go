@@ -25,7 +25,8 @@ import (
 type Calibration struct {
 	MachineClass string            `json:"machine_class"`
 	Date         string            `json:"date"`
-	Wins         map[string]bool   `json:"wins"` // kernel -> locally confirmed win
+	Wins         map[string]bool   `json:"wins"`      // kernel -> locally confirmed win
+	Workloads    map[string]string `json:"workloads"` // kernel -> measured input shape
 	Details      map[string]string `json:"details"`
 }
 
@@ -37,7 +38,7 @@ func LoadCalibration() (*Calibration, error) {
 	if err != nil {
 		return cal, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "calibration.json"))
+	data, err := readBoundedFile(filepath.Join(dir, "calibration.json"), maxCalibrationBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return cal, nil
 	}
@@ -66,12 +67,11 @@ func SaveCalibration(cal *Calibration) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "calibration.json"), data, 0o644)
+	if len(data) > maxCalibrationBytes {
+		return errFileLimit
+	}
+	return writeStateFile(filepath.Join(dir, "calibration.json"), data)
 }
-
-// MachineClass is defined in config.go in this edition: the server
-// takes its machine class from its config file, defaulting to the
-// reference floor (ARCHITECTURE.md section 5.3).
 
 // Decision is one router decision, as written to the local log.
 type Decision struct {
@@ -84,13 +84,14 @@ type Decision struct {
 
 // Router makes and logs routing decisions.
 type Router struct {
-	mu        sync.Mutex
-	certs     *CertStore
-	cal       *Calibration
-	logPath   string
-	routed    int64
-	fellBack  int64
-	decisions []Decision // most recent, newest last, capped
+	machineClass string
+	mu           sync.Mutex
+	certs        *CertStore
+	cal          *Calibration
+	logPath      string
+	routed       int64
+	fellBack     int64
+	decisions    []Decision // most recent, newest last, capped
 }
 
 // NewRouter builds a router from the loaded stores and opens the
@@ -101,9 +102,10 @@ func NewRouter(certs *CertStore, cal *Calibration) (*Router, error) {
 		return nil, err
 	}
 	return &Router{
-		certs:   certs,
-		cal:     cal,
-		logPath: filepath.Join(dir, "decisions.jsonl"),
+		machineClass: MachineClass(),
+		certs:        certs,
+		cal:          cal,
+		logPath:      filepath.Join(dir, "decisions.jsonl"),
 	}, nil
 }
 
@@ -112,17 +114,18 @@ func NewRouter(certs *CertStore, cal *Calibration) (*Router, error) {
 // the reason, and logs the answer locally.
 func (r *Router) Decide(kernel, workload string) Decision {
 	d := Decision{Time: time.Now(), Kernel: kernel, Workload: workload}
-	cert, ok := r.certs.Lookup(kernel, MachineClass())
+	r.mu.Lock()
+	class := r.machineClass
+	cert, ok := r.certs.Lookup(kernel, workload, class)
 	switch {
 	case !ok:
-		d.Reason = "no valid certificate for this kernel on this machine class; falling back"
-	case !r.cal.Wins[kernel]:
-		d.Reason = "certificate exists but no local calibration win on this machine; falling back"
+		d.Reason = "no valid certificate for this kernel, workload and machine class; falling back"
+	case r.cal.MachineClass != class || r.cal.Workloads[kernel] != workload || !r.cal.Wins[kernel]:
+		d.Reason = "no matching local calibration win for this workload and machine class; falling back"
 	default:
 		d.Routed = true
 		d.Reason = "certificate " + cert.ProtocolItem + " valid and local calibration confirms a win"
 	}
-	r.mu.Lock()
 	if d.Routed {
 		r.routed++
 	} else {
@@ -166,11 +169,12 @@ func (r *Router) Reload(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	cal, err := LoadCalibration()
+	cal, err := LoadCalibrationAt(cfg.CalibrationPath)
 	if err != nil {
 		return err
 	}
 	r.mu.Lock()
+	r.machineClass = cfg.withDefaults().MachineClass
 	r.certs = certs
 	r.cal = cal
 	r.mu.Unlock()

@@ -28,7 +28,8 @@ import (
 // directory, so the CLI, the tray and the status page all flip the
 // same switch).
 type offState struct {
-	Off bool `json:"off"`
+	// A missing or null switch cannot safely be interpreted as "on".
+	Off *bool `json:"off"`
 }
 
 func offStatePath() (string, error) {
@@ -40,19 +41,29 @@ func offStatePath() (string, error) {
 }
 
 func readOff() bool {
+	off, _ := loadOff()
+	return off
+}
+
+// Only a missing file means first run. If state is damaged, pause
+// until the user explicitly saves a new choice from the tray or CLI.
+func loadOff() (bool, error) {
 	path, err := offStatePath()
 	if err != nil {
-		return false
+		return true, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := readBoundedFile(path, maxStateBytes)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
 	if err != nil {
-		return false
+		return true, err
 	}
 	var st offState
-	if json.Unmarshal(data, &st) != nil {
-		return false
+	if json.Unmarshal(data, &st) != nil || st.Off == nil {
+		return true, errors.New("invalid switch in state.json")
 	}
-	return st.Off
+	return *st.Off, nil
 }
 
 func writeOff(off bool) error {
@@ -60,8 +71,11 @@ func writeOff(off bool) error {
 	if err != nil {
 		return err
 	}
-	data, _ := json.Marshal(offState{Off: off})
-	return os.WriteFile(path, data, 0o644)
+	data, err := json.Marshal(offState{Off: &off})
+	if err != nil {
+		return err
+	}
+	return writeStateFile(path, data)
 }
 
 // Service is the running ZChip Auto process.
@@ -74,105 +88,109 @@ type Service struct {
 	agentPath   string
 	agentStatus AgentStatus
 	agentModel  *MindModel
+	guide       *mindGuide
 
 	mu      sync.Mutex
 	power   PowerState
 	loadPct int
-	pause   PauseReason
 
-	benchMu sync.Mutex
+	managed     bool
+	health      Health
+	openMonitor bool
 }
 
 // NewService assembles the service: config, certificates, router,
 // vault, and the agent (loaded and verified, or rule fallback).
 func NewService(cfg Config) (*Service, error) {
-	certs, err := LoadCertStore(cfg)
-	if err != nil {
+	if err := cfg.normalizeStatusAddr(); err != nil {
 		return nil, err
 	}
-	cal, err := LoadCalibration()
+	var health Health
+	certs, err := LoadCertStore(cfg)
 	if err != nil {
-		return nil, err
+		certs = &CertStore{}
+		health.CertWarning = "Could not load research records. Routing is disabled. Check your certificate file and run Check now again."
+	}
+	cal, err := safeCalibration(&health)
+	if err != nil {
+		cal = &Calibration{}
+		health.BenchError = calibrationWarning
 	}
 	router, err := NewRouter(certs, cal)
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{
+	if cal.MachineClass == MachineClass() {
+		health.Results = cal.Results
+	}
+	s := &Service{health: health,
 		cfg:    cfg,
 		certs:  certs,
 		router: router,
 		vault:  NewVault(),
-		pause:  PauseNone,
 	}
 	// The agent: zero-config discovery, verify on load. Any failure
 	// is rule-fallback mode, stated, never hidden (AGENT.md 3-4).
 	s.agentPath = FindAgentWeights(cfg)
 	if s.agentPath == "" {
-		s.agentStatus = AgentStatus{
-			Mode:   ModeRuleFallback,
-			Reason: "no agent weights file found; rule-based mode is active",
+		s.managed = true
+		s.agentPath, err = managedMindPath()
+		if err != nil {
+			return nil, err
 		}
-	} else {
-		model, status, err := LoadAgentWeights(s.agentPath)
+		msg, e := ensureMind(s.agentPath)
+		if e != nil {
+			s.health.Problem = "Cannot verify the managed file. " + e.Error()
+		}
+		if msg != "" {
+			s.health.note(msg)
+		}
+	}
+	{
+		var model *MindModel
+		var status AgentStatus
+		if s.managed {
+			model, status, err = loadBundledMind(s.agentPath)
+		} else {
+			model, status, err = LoadAgentWeights(s.agentPath)
+		}
 		if err != nil {
 			s.agentStatus = AgentStatus{Mode: ModeRuleFallback, Path: s.agentPath,
 				Reason: "weights file could not be parsed: " + err.Error()}
 		} else {
 			s.agentModel = model
+			if s.managed && model != nil {
+				s.guide = newMindGuide(model)
+			}
 			s.agentStatus = status
 		}
 		// Dogfooding: the load's verification counts are the first
 		// entry in the vault's books.
-		s.vault.add(VaultCounters{
-			Valid:     int64(s.agentStatus.Valid),
-			Detected:  int64(s.agentStatus.Recovered + s.agentStatus.Rejected),
-			Recovered: int64(s.agentStatus.Recovered),
-			Rejected:  int64(s.agentStatus.Rejected),
-		})
+		if s.agentStatus.Mode == ModeModel && s.health.Problem == "" {
+			s.health.Checked = time.Now().UTC().Format(time.RFC3339)
+		} else if s.health.Problem == "" {
+			s.health.Problem = s.agentStatus.Reason
+		}
+		s.vault.add(agentCounts(s.agentStatus))
 	}
 	return s, nil
+}
+
+func agentCounts(st AgentStatus) VaultCounters {
+	split := CodebookCounters{Valid: int64(st.Valid), Detected: int64(st.Recovered + st.Rejected), Recovered: int64(st.Recovered), Rejected: int64(st.Rejected)}
+	return VaultCounters{Files: 1, Valid: split.Valid, Detected: split.Detected, Recovered: split.Recovered, Rejected: split.Rejected, ByCodebook: [2]CodebookCounters{split, {}}}
 }
 
 // IsOff reads the off switch (file-backed, so CLI flips count too).
 func (s *Service) IsOff() bool { return readOff() }
 
 // SetOff flips the off switch.
-func (s *Service) SetOff(off bool) {
+func (s *Service) SetOff(off bool) error {
 	if err := writeOff(off); err != nil {
 		log.Printf("zchip: writing off switch: %v", err)
+		return err
 	}
-}
-
-// PauseState reports the current background pause reason.
-func (s *Service) PauseState() PauseReason {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.IsOff() {
-		return PauseOff
-	}
-	return s.pause
-}
-
-// runBench runs the benchmark suite once (guarded against overlap)
-// and reloads the router's calibration afterwards.
-func (s *Service) runBench() {
-	if !s.benchMu.TryLock() {
-		return
-	}
-	defer s.benchMu.Unlock()
-	results, err := RunBenchmarks()
-	if err != nil {
-		log.Printf("zchip: benchmark: %v", err)
-		return
-	}
-	for _, r := range results {
-		log.Printf("zchip: bench %s: zchip %.3f ms vs %s %.3f ms (win=%v)",
-			r.Workload, r.ZChipMs, r.Control, r.ControlMs, r.Win)
-	}
-	if err := s.router.Reload(s.cfg); err != nil {
-		log.Printf("zchip: reloading router after bench: %v", err)
-	}
+	return nil
 }
 
 // backgroundLoop samples power/load, maintains the pause state, and
@@ -182,7 +200,7 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 	sampler := newLoadSampler()
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
-	var lastScrub time.Time
+	lastScrub := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
@@ -192,25 +210,13 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 			load := sampler.Pct()
 			reason := backgroundPause(s.IsOff(), p, load)
 			s.mu.Lock()
-			s.power, s.loadPct, s.pause = p, load, reason
+			s.power, s.loadPct = p, load
 			s.mu.Unlock()
 			if reason != PauseNone {
 				continue
 			}
-			// Idle-budget background work: scrub the agent's own
-			// weights first (AGENT.md section 3).
-			if s.agentPath != "" &&
-				time.Since(lastScrub) > time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second {
+			if time.Since(lastScrub) >= time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second && s.beginJob(false) {
 				lastScrub = time.Now()
-				if c, err := ScrubAgentWeights(s.agentPath); err == nil {
-					s.vault.add(c)
-					if c.Rejected > 0 {
-						log.Printf("zchip: agent weights scrub found %d rejected words; "+
-							"agent stays in its current mode and the counters are on the status page", c.Rejected)
-					}
-				} else {
-					log.Printf("zchip: agent weights scrub: %v", err)
-				}
 			}
 		}
 	}
@@ -219,9 +225,10 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 // Run starts the status server, the background loop and the tray,
 // and blocks until Quit or context cancellation.
 func (s *Service) Run(ctx context.Context) error {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", s.statusHandler)
-	srv := &http.Server{Addr: s.cfg.StatusAddr, Handler: mux}
+	srv := &http.Server{
+		Addr: s.cfg.StatusAddr, Handler: http.HandlerFunc(s.statusHandler),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
+	}
 	ln, err := net.Listen("tcp", s.cfg.StatusAddr)
 	if err != nil {
 		return err
@@ -240,19 +247,14 @@ func (s *Service) Run(ctx context.Context) error {
 	defer cancel()
 	go s.backgroundLoop(ctx)
 
-	quit := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-		case <-quit:
-		}
-	}()
+	if s.openMonitor {
+		openStatusPage("http://" + s.cfg.StatusAddr + "/")
+	}
 	startTray(TrayEvents{
 		OpenStatus: func() { openStatusPage("http://" + s.cfg.StatusAddr + "/") },
 		ToggleOff:  func() { s.SetOff(!s.IsOff()) },
 		Quit: func() {
 			cancel()
-			close(quit)
 		},
 		IsOff: s.IsOff,
 	})

@@ -10,12 +10,9 @@ package main
 // own — this machine must also confirm the win (router contract,
 // point 2).
 //
-// The two workloads are the ones this skeleton can measure honestly
-// today:
-//   - vault scrub over a packed V14 word stream, against a SHA-256
-//     pass over the same bytes (the classical control);
-//   - a pack5 dot product computed from stored V14 words, against a
-//     naive scalar dot over the plain values (the naive control).
+// The paired packed-scan trials compare equivalent word counters on clean
+// and sparsely damaged buffers. The streamed file vs hash measurement
+// compares different operations, and cannot authorise routing.
 //
 // The dot arm is an in-app calibration harness, not Brady's compiled
 // kernel; certificates for the real kernels come only from ZChip
@@ -34,12 +31,13 @@ import (
 
 // BenchResult is one workload's pair of medians.
 type BenchResult struct {
-	Workload  string
-	ZChipMs   float64 // median, ZChip-path arm
-	ControlMs float64 // median, classical/naive control arm
-	Control   string
-	Win       bool
-	Detail    string
+	Workload  string  `json:"workload"`
+	ZChipMs   float64 `json:"zchip_ms"`
+	ControlMs float64 `json:"control_ms"`
+	Control   string  `json:"control"`
+	Win       bool    `json:"win"`
+	Detail    string  `json:"detail"`
+	shape     string
 }
 
 func medianDuration(ds []time.Duration) float64 {
@@ -63,7 +61,9 @@ func timeMedian(fn func()) float64 {
 
 // RunBenchmarks executes the benchmark suite and records the
 // outcome into calibration.json.
-func RunBenchmarks() ([]BenchResult, error) {
+func RunBenchmarks() ([]BenchResult, error) { return runBenchmarks(&Health{}) }
+
+func runBenchmarks(health *Health) ([]BenchResult, error) {
 	tmp, err := os.MkdirTemp("", "zchip-bench-*")
 	if err != nil {
 		return nil, err
@@ -80,25 +80,55 @@ func RunBenchmarks() ([]BenchResult, error) {
 		stream[i] = Codewords[rng.Intn(32)]
 	}
 	scrubPath := filepath.Join(tmp, "scrub.bin")
-	if err := os.WriteFile(scrubPath, PackWords(stream), 0o644); err != nil {
+	clean := PackWords(stream)
+	for _, damaged := range []bool{false, true} {
+		data := clean
+		if damaged {
+			for i := 0; i < words; i += 1000 {
+				stream[i] ^= 3
+			}
+			data = PackWords(stream)
+		}
+		result, err := benchPacked(data, words, damaged)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, result)
+	}
+	if err := os.WriteFile(scrubPath, clean, 0o600); err != nil {
 		return nil, err
 	}
+	// A failed read can look exceptionally fast. Never record it as a win.
+	var runErr error
 	scrubMs := timeMedian(func() {
-		data, _ := os.ReadFile(scrubPath)
-		ws, err := UnpackWords(data, words)
-		if err == nil {
-			ScrubWords(ws)
+		counts, err := ScanPackedFile(scrubPath, words)
+		if err != nil {
+			runErr = err
+			return
+		}
+		if counts.Valid != words {
+			runErr = fmt.Errorf("benchmark input failed validation")
 		}
 	})
-	shaMs := timeMedian(func() { SHA256File(scrubPath) })
+	shaMs := timeMedian(func() {
+		if n, err := SHA256File(scrubPath); err != nil || n != int64(len(clean)) {
+			if err == nil {
+				err = fmt.Errorf("short hash read")
+			}
+			runErr = err
+		}
+	})
+	if runErr != nil {
+		return nil, runErr
+	}
 	results = append(results, BenchResult{
 		Workload:  "vault-scrub",
+		shape:     fmt.Sprintf("scrub %d packed V14 words", words),
 		ZChipMs:   scrubMs,
 		ControlMs: shaMs,
 		Control:   "SHA-256 pass over the same bytes",
 		Win:       scrubMs < shaMs,
-		Detail: fmt.Sprintf("%d words validated/recovered vs whole-file hash only; "+
-			"the scrub also repairs damage, the hash only detects it", words),
+		Detail:    fmt.Sprintf("%d words checked read-only. SHA-256 computes a digest of the same bytes. These are different tasks.", words),
 	})
 
 	// --- Workload 2: pack5 dot from V14 words vs naive scalar dot ---
@@ -112,13 +142,13 @@ func RunBenchmarks() ([]BenchResult, error) {
 		w, _ := Pack5(int(vals[i]))
 		packed[i] = w
 	}
-	var sink int64
+	var plainSum, storedSum int64
 	naiveMs := timeMedian(func() {
 		var acc int64
 		for i := 0; i < n; i++ {
 			acc += int64(vals[i]) * int64(wvals[i])
 		}
-		sink = acc
+		plainSum = acc
 	})
 	v14Ms := timeMedian(func() {
 		var acc int64
@@ -126,11 +156,14 @@ func RunBenchmarks() ([]BenchResult, error) {
 			v, _ := Unpack5(packed[i])
 			acc += int64(v) * int64(wvals[i])
 		}
-		sink = acc
+		storedSum = acc
 	})
-	_ = sink
+	if plainSum != storedSum {
+		return nil, fmt.Errorf("benchmark dot products disagree")
+	}
 	results = append(results, BenchResult{
 		Workload:  "zdot",
+		shape:     fmt.Sprintf("pack5 dot product, %d elements", n),
 		ZChipMs:   v14Ms,
 		ControlMs: naiveMs,
 		Control:   "naive scalar dot over plain values",
@@ -140,14 +173,22 @@ func RunBenchmarks() ([]BenchResult, error) {
 	})
 
 	// --- Record calibration ---
-	cal, err := LoadCalibration()
+	cal, err := safeCalibration(health)
 	if err != nil {
 		return results, err
 	}
-	cal.MachineClass = MachineClass()
+	if cal.MachineClass != MachineClass() {
+		// Never relabel another machine's recorded wins as this one's.
+		cal = &Calibration{MachineClass: MachineClass(), Wins: map[string]bool{}, Details: map[string]string{}}
+	}
+	if cal.Workloads == nil {
+		cal.Workloads = map[string]string{}
+	}
+	cal.Results = results
 	cal.Date = time.Now().Format("2006-01-02")
 	for _, r := range results {
-		cal.Wins[r.Workload] = r.Win
+		cal.Wins[r.Workload] = r.Win && r.Workload != "vault-scrub" && r.Workload != "zdot"
+		cal.Workloads[r.Workload] = r.shape
 		cal.Details[r.Workload] = fmt.Sprintf(
 			"bench %s: zchip %.3f ms vs %s %.3f ms", cal.Date, r.ZChipMs, r.Control, r.ControlMs)
 	}

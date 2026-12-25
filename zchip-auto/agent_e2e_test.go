@@ -13,7 +13,7 @@ import (
 )
 
 func TestServiceLoadsAgentFixture(t *testing.T) {
-	dir := t.TempDir()
+	dir := isolateDashboard(t)
 	path := filepath.Join(dir, "zchip-mind.v14")
 	ints := make([]int8, 32)
 	for i := range ints {

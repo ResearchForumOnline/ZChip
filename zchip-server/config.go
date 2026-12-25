@@ -20,10 +20,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -31,7 +32,7 @@ var errShortBuffer = errors.New("buffer too short for declared word count")
 
 // ServerVersion is the skeleton version of the server edition. It
 // carries no performance claims.
-const ServerVersion = "0.1.0-dev"
+const ServerVersion = "0.2.0"
 
 // ScrubTarget is one packed V14 word-stream file the scrub
 // scheduler keeps verified: a raw packed stream whose word count
@@ -78,7 +79,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		StatusAddr:           "127.0.0.1:38115",
-		MachineClass:         "ref-vm-1.5cpu-6gib",
+		MachineClass:         MachineClass(),
 		ScrubIntervalSeconds: 900,
 	}
 }
@@ -106,7 +107,7 @@ type bootstrapConfig struct {
 // reported by LoadConfig, not here.
 func loadBootstrapConfig(dir string) bootstrapConfig {
 	var bc bootstrapConfig
-	data, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	data, err := readBoundedFile(filepath.Join(dir, "config.json"), maxConfigBytes)
 	if err != nil {
 		return bc
 	}
@@ -211,18 +212,18 @@ func adoptLegacyStateFrom(dir string, sources []string) []string {
 			if _, err := os.Stat(dst); err == nil {
 				continue
 			}
-			data, err := os.ReadFile(filepath.Join(src, name))
+			data, err := readBoundedFile(filepath.Join(src, name), legacyFileLimit(name))
 			if err != nil {
 				continue
 			}
-			if err := os.WriteFile(dst, data, 0o644); err != nil {
+			if err := writeLegacyCopy(dst, data); err != nil {
 				continue
 			}
 			log.Printf("zchip-server: adopted legacy %s from %s (copied; the original was left in place)", name, src)
 			adopted = append(adopted, name)
 		}
 	}
-	_ = os.WriteFile(marker, []byte("legacy state adoption ran "+time.Now().Format(time.RFC3339)+"\n"), 0o644)
+	_ = writeLegacyCopy(marker, []byte("legacy state adoption ran "+time.Now().Format(time.RFC3339)+"\n"))
 	return adopted
 }
 
@@ -263,7 +264,7 @@ func LoadConfig(path string) (Config, string, error) {
 		}
 		path = filepath.Join(dir, "config.json")
 	}
-	data, err := os.ReadFile(path)
+	data, err := readBoundedFile(path, maxConfigBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return cfg, path, nil
 	}
@@ -304,17 +305,16 @@ func (c Config) withDefaults() Config {
 // validate enforces the server's two hard config rules: the status
 // endpoint binds loopback only, and scrub targets declare a
 // positive word count.
-func (c Config) validate() error {
-	host, _, err := net.SplitHostPort(c.StatusAddr)
-	if err != nil {
-		return fmt.Errorf("status_addr %q is not host:port: %w", c.StatusAddr, err)
+func (c *Config) validate() error {
+	addr := c.StatusAddr
+	if port, ok := strings.CutPrefix(addr, "localhost:"); ok {
+		addr = "127.0.0.1:" + port
 	}
-	if host != "" && host != "localhost" {
-		ip := net.ParseIP(host)
-		if ip == nil || !ip.IsLoopback() {
-			return fmt.Errorf("status_addr %q is not a loopback address; the status/metrics endpoint is loopback-only", c.StatusAddr)
-		}
+	ap, err := netip.ParseAddrPort(addr)
+	if err != nil || !ap.Addr().IsLoopback() || ap.Addr().Zone() != "" || ap.Port() == 0 {
+		return fmt.Errorf("status_addr %q must specify a loopback address and port", c.StatusAddr)
 	}
+	c.StatusAddr = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port()).String()
 	for _, t := range c.ScrubTargets {
 		if t.Words <= 0 {
 			return fmt.Errorf("scrub target %q declares words=%d; a positive word count is required", t.Path, t.Words)
@@ -323,17 +323,10 @@ func (c Config) validate() error {
 	return nil
 }
 
-// MachineClassFor returns the machine class routing decisions are
-// made against. The shared router code (router.go) calls
-// MachineClass(); the server sets this from its config at startup.
-var machineClassOverride string
-
-// MachineClass names the class certificates are issued against.
+// Operator-selected machine classes belong to a router, never to all
+// instances in this process. The default identifies the local platform.
 func MachineClass() string {
-	if machineClassOverride != "" {
-		return machineClassOverride
-	}
-	return DefaultConfig().MachineClass
+	return fmt.Sprintf("local-%s-%s-%dcpu", runtime.GOOS, runtime.GOARCH, runtime.NumCPU())
 }
 
 // LoadCalibrationAt is LoadCalibration with an explicit path (the
@@ -344,7 +337,7 @@ func LoadCalibrationAt(path string) (*Calibration, error) {
 		return LoadCalibration()
 	}
 	cal := &Calibration{Wins: map[string]bool{}, Details: map[string]string{}}
-	data, err := os.ReadFile(path)
+	data, err := readBoundedFile(path, maxCalibrationBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return cal, nil
 	}

@@ -3,7 +3,7 @@ Release date: 25 December 2026
 Built on ZMath Code 0.1.8 (Apache 2.0, separate project — not included).
 
 df3b5e9c9b6ff3b79fc1a854457214879be3d48eeef5e5e5f56c37c546466dff  zchip-auto-windows-amd64.exe     9131008 bytes
-6367a5792d7ff13cc0f17e62901d7ed5dab5025b4c83ab066a9a2f7d6  zchip-auto-linux-amd64           9054273 bytes
+6367a5792d7ff13cc0f17e62901d7f2190d7ed5dab5025b4c83ab066a9a2f7d6  zchip-auto-linux-amd64           9054273 bytes
 409f99d41519be5d3f772517d54018ba2c3af1f7a8f81bea2ea663551e85a3b9  zchip-server-windows-amd64.exe   8960000 bytes
 945aa8bc3d40b840911b47ea0ba9a4b7af0ba18023d4d247050b3abd267562af  zchip-server-linux-amd64         8906877 bytes
 e79355d4d4c168be6e0651073865146558bc619f9655d9b81b32dbdfc7f6314d  zchip-code-windows-amd64.exe     8278016 bytes

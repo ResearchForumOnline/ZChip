@@ -10,3 +10,14 @@
 *.pem
 data/
 *.log
+
+# Private repair backups and interrupted temporary files
+*.bak-*
+.zchip-repair-*
+.zchip-mind-*
+*.msix
+
+# Local test caches
+__pycache__/
+*.pyc
+/dist/

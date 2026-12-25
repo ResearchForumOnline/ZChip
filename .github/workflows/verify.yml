@@ -1,0 +1,57 @@
+name: Verify ZChip
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test all editions on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Vet and test each module
+        shell: bash
+        run: |
+          set -euo pipefail
+          for module in zchip-auto zchip-server zchip-code; do
+            go -C "$module" vet ./...
+            go -C "$module" test -count=1 ./...
+          done
+      - name: Build Windows executables with version and icon resources
+        if: runner.os == 'Windows'
+        run: go run ./release/windows/build.go -out dist
+      - name: Build Linux executables
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for module in zchip-auto zchip-server zchip-code; do
+            go -C "$module" build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "../dist/$module-linux-amd64" .
+          done
+      - name: Run each executable's self-test
+        shell: bash
+        run: |
+          set -euo pipefail
+          suffix="$(go env GOOS)-$(go env GOARCH)$(go env GOEXE)"
+          for module in zchip-auto zchip-server zchip-code; do
+            "./dist/$module-$suffix" self-test
+          done

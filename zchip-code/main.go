@@ -1,4 +1,4 @@
-// ZChip Code (coding edition) — skeleton application.
+// ZChip Code (coding edition).
 //
 // A CLI shell around Brady's ZMath Code 0.1.8 engine, plus the
 // provider-pluggable AI integration layer of ARCHITECTURE.md
@@ -16,11 +16,11 @@ import (
 	"strings"
 )
 
-// AppVersion is the skeleton version. It carries no claims.
-const AppVersion = "0.1.0-dev"
+// AppVersion is the release version.
+const AppVersion = "0.2.0"
 
 func usage(out io.Writer) {
-	fmt.Fprintf(out, `ZChip Code %s (coding edition, skeleton build)
+	fmt.Fprintf(out, `ZChip Code %s (coding edition)
 
 Engine (passed through to the zmath executable):
   zchip-code run FILE.zm [ARG ...]     zmath run
@@ -29,6 +29,11 @@ Engine (passed through to the zmath executable):
   zchip-code bridge                    zmath bridge (JSON lines on stdin)
   zchip-code mcp                       zmath mcp (local MCP server)
   zchip-code zmath [ARG ...]           raw passthrough to zmath
+
+Local quantum research (no account or engine required):
+  zchip-code sweep --dir PATH          audit a complete P7 simulation log
+  zchip-code phase [--shots N]         plan V14 X and Z readout on a 5° grid
+  zchip-code phase --help              filter by payload or analyse counts
 
 AI integration layer (ARCHITECTURE.md section 3.7):
   zchip-code ai providers              list plug-ins and their state
@@ -58,6 +63,18 @@ func main() {
 		usage(os.Stdout)
 		return
 	}
+	if args[0] == "sweep" {
+		if err := runSweep(args[1:], os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
+	if args[0] == "phase" {
+		if err := runPhase(args[1:], os.Stdout); err != nil {
+			fatal(err)
+		}
+		return
+	}
 	cfg, cfgPath, err := LoadConfig()
 	if err != nil {
 		fatal(err)
@@ -68,7 +85,7 @@ func main() {
 	case "--help", "-h", "help":
 		usage(os.Stdout)
 	case "self-test":
-		os.Exit(runSelfTest(cfg))
+		os.Exit(runSelfTest(DefaultConfig()))
 	case "config":
 		if len(args) < 2 {
 			fmt.Fprintln(os.Stderr, "usage: zchip-code config path|show")

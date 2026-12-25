@@ -169,7 +169,10 @@ func startTray(ev TrayEvents) {
 	}
 	ts.hwnd = hwnd
 
-	icon, _, _ := procLoadIcon.Call(0, uintptr(idiApplication))
+	icon, _, _ := procLoadIcon.Call(hInstance, 1)
+	if icon == 0 {
+		icon, _, _ = procLoadIcon.Call(0, uintptr(idiApplication))
+	}
 	ts.nid = notifyIconData{
 		CbSize:           uint32(unsafe.Sizeof(notifyIconData{})),
 		HWnd:             hwnd,
@@ -178,7 +181,7 @@ func startTray(ev TrayEvents) {
 		UCallbackMessage: wmTrayCallback,
 		HIcon:            icon,
 	}
-	tip := "ZChip — certified kernels and the V14 vault"
+	tip := "ZChip Auto · Open local monitor"
 	tip16, _ := syscall.UTF16FromString(tip)
 	for i, c := range tip16 {
 		if i < len(ts.nid.SzTip) {
@@ -190,7 +193,7 @@ func startTray(ev TrayEvents) {
 	var m winMsg
 	for {
 		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
-		if r == 0 || r == ^uintptr(0) { // WM_QUIT or error
+		if r == 0 || int32(r) == -1 { // WM_QUIT or error
 			break
 		}
 		procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))

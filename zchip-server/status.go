@@ -13,8 +13,28 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
+
+// Local monitoring tools do not send browser headers. When a browser
+// supplies them, accept only requests from the server's own origin.
+func (s *Service) localHandler(next http.Handler) http.Handler {
+	host := strings.TrimSuffix(s.cfg.StatusAddr, ":80")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		origin := r.Header.Get("Origin")
+		site := r.Header.Get("Sec-Fetch-Site")
+		if (r.Host != host && r.Host != s.cfg.StatusAddr) ||
+			(origin != "" && origin != "http://"+host) ||
+			(site != "" && site != "same-origin" && site != "none") {
+			http.Error(w, "local requests only", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // snapshot is the /api/status document.
 type snapshot struct {

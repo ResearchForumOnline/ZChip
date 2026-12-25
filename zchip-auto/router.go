@@ -15,17 +15,21 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 )
 
 // Calibration records this machine's own benchmark outcomes.
 type Calibration struct {
+	Results      []BenchResult     `json:"results,omitempty"`
 	MachineClass string            `json:"machine_class"`
 	Date         string            `json:"date"`
-	Wins         map[string]bool   `json:"wins"` // kernel -> locally confirmed win
+	Wins         map[string]bool   `json:"wins"`      // kernel -> locally confirmed win
+	Workloads    map[string]string `json:"workloads"` // kernel -> measured input shape
 	Details      map[string]string `json:"details"`
 }
 
@@ -37,7 +41,7 @@ func LoadCalibration() (*Calibration, error) {
 	if err != nil {
 		return cal, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "calibration.json"))
+	data, err := readBoundedFile(filepath.Join(dir, "calibration.json"), maxCalibrationBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return cal, nil
 	}
@@ -66,13 +70,16 @@ func SaveCalibration(cal *Calibration) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "calibration.json"), data, 0o644)
+	if len(data) > maxCalibrationBytes {
+		return errFileLimit
+	}
+	return writeStateFile(filepath.Join(dir, "calibration.json"), data)
 }
 
-// MachineClass names the class certificates are issued against. The
-// skeleton uses one class for the reference floor (ARCHITECTURE.md
-// section 5.3); finer classes arrive with real certificates.
-func MachineClass() string { return "ref-vm-1.5cpu-6gib" }
+// The local platform is not presumed to match a reference lab machine.
+func MachineClass() string {
+	return fmt.Sprintf("local-%s-%s-%dcpu", runtime.GOOS, runtime.GOARCH, runtime.NumCPU())
+}
 
 // Decision is one router decision, as written to the local log.
 type Decision struct {
@@ -113,17 +120,21 @@ func NewRouter(certs *CertStore, cal *Calibration) (*Router, error) {
 // the reason, and logs the answer locally.
 func (r *Router) Decide(kernel, workload string) Decision {
 	d := Decision{Time: time.Now(), Kernel: kernel, Workload: workload}
-	cert, ok := r.certs.Lookup(kernel, MachineClass())
+	off := readOff()
+	class := MachineClass()
+	r.mu.Lock()
+	cert, ok := r.certs.Lookup(kernel, workload, class)
 	switch {
+	case off:
+		d.Reason = "ZChip is off; falling back"
 	case !ok:
-		d.Reason = "no valid certificate for this kernel on this machine class; falling back"
-	case !r.cal.Wins[kernel]:
-		d.Reason = "certificate exists but no local calibration win on this machine; falling back"
+		d.Reason = "no valid certificate for this kernel, workload and machine class; falling back"
+	case r.cal.MachineClass != class || r.cal.Workloads[kernel] != workload || !r.cal.Wins[kernel]:
+		d.Reason = "no matching local calibration win for this workload and machine class; falling back"
 	default:
 		d.Routed = true
 		d.Reason = "certificate " + cert.ProtocolItem + " valid and local calibration confirms a win"
 	}
-	r.mu.Lock()
 	if d.Routed {
 		r.routed++
 	} else {
@@ -171,9 +182,15 @@ func (r *Router) Reload(cfg Config) error {
 	if err != nil {
 		return err
 	}
+	r.update(certs, cal)
+	return nil
+}
+
+func (r *Router) records() *CertStore { r.mu.Lock(); defer r.mu.Unlock(); return r.certs }
+
+func (r *Router) update(certs *CertStore, cal *Calibration) {
 	r.mu.Lock()
 	r.certs = certs
 	r.cal = cal
 	r.mu.Unlock()
-	return nil
 }

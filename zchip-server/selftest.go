@@ -127,7 +127,7 @@ func runSelfTest() int {
 
 	p8Cert := Certificate{
 		Kernel: "direction-score", Workload: "agent-scale direction scoring, <=128-length vectors",
-		MachineClass: "ref-vm-1.5cpu-6gib", KernelMedianMs: 1.37, ControlMedianMs: 1.98,
+		MachineClass: MachineClass(), KernelMedianMs: 1.37, ControlMedianMs: 1.98,
 		Control: "NumPy", Ratio: 1.45, Machine: "self-test", Date: "2026-12-25", ProtocolItem: "P8",
 	}
 	t.check("certs: P8-shaped certificate is valid", p8Cert.Valid(),
@@ -281,12 +281,15 @@ func runSelfTest() int {
 	withCert := &CertStore{Certificates: []Certificate{p8Cert}}
 	r2, err := NewRouter(withCert, &Calibration{Wins: map[string]bool{}, Details: map[string]string{}})
 	if err == nil {
-		d := r2.Decide("direction-score", "agent-scale")
+		d := r2.Decide(p8Cert.Kernel, p8Cert.Workload)
 		t.check("router: falls back without a local calibration win", !d.Routed, d.Reason)
 	}
-	r3, err := NewRouter(withCert, &Calibration{Wins: map[string]bool{"direction-score": true}, Details: map[string]string{}})
+	r3, err := NewRouter(withCert, &Calibration{
+		MachineClass: MachineClass(), Wins: map[string]bool{p8Cert.Kernel: true},
+		Workloads: map[string]string{p8Cert.Kernel: p8Cert.Workload},
+	})
 	if err == nil {
-		d := r3.Decide("direction-score", "agent-scale")
+		d := r3.Decide(p8Cert.Kernel, p8Cert.Workload)
 		t.check("router: routes with certificate + local win", d.Routed, d.Reason)
 	}
 
