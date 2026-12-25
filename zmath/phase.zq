@@ -1,0 +1,4 @@
+# Payload 7, read in the X basis. Compare P(0) minus P(1) with phase.zm.
+zry 0 7
+h 0
+probs

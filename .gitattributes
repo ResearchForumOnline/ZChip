@@ -7,3 +7,8 @@
 *.pdf binary
 *.txt text eol=lf
 *.md text eol=lf
+*.zm text eol=lf
+*.zq text eol=lf
+*.lut binary
+*.ico binary
+*.nsi text eol=lf

@@ -1,0 +1,70 @@
+# Four V14 words fit in seven little-endian bytes. Work on a copy only.
+# Recovery assumes at most two bit flips per word. A valid substitution
+# needs a separate comparison with a trusted original.
+fn inspect(raw: i64) -> i64:
+    assert(raw >= 0 and raw < 16384)
+    let p = recover14(raw)
+    if p < 0:
+        print("Rejected word", raw, "- no candidate within two flips.")
+        return -1
+    if valid14(raw):
+        print("Valid word", raw, "signed value", p - 16)
+    else:
+        print("Damaged word", raw, "candidate", v14(p), "changed bits", popcount(raw ^ v14(p)))
+    print("Decoded payload follows.")
+    return p
+
+fn pack4(a: i64, b: i64, c: i64, d: i64) -> i64:
+    return v14(a) | (v14(b) << 14) | (v14(c) << 28) | (v14(d) << 42)
+
+fn read_word(group: i64, index: i64) -> i64:
+    assert(index >= 0 and index < 4)
+    return (group >> (14 * index)) & 16383
+
+fn scan4(group: i64) -> i64:
+    assert(group >= 0 and group < (1 << 56))
+    let candidate = group
+    let recovered = 0
+    let rejected = 0
+    for i in range(4):
+        let raw = read_word(group, i)
+        if valid14(raw) == 0:
+            let p = recover14(raw)
+            if p == -1:
+                rejected += 1
+            else:
+                recovered += 1
+                candidate = candidate ^ ((raw ^ v14(p)) << (14 * i))
+    let detected = recovered + rejected
+    print("Valid", 4 - detected, "detected", detected, "recoverable", recovered, "rejected", rejected)
+    if rejected > 0:
+        print("No replacement. Keep the original group.")
+        return -1
+    return candidate
+
+# Confirm that each slot recovers its own 14 bits, even across byte boundaries.
+fn alignments():
+    let reference = pack4(0, 7, 19, 31)
+    for i in range(4):
+        let others = reference ^ (read_word(reference, i) << (14 * i))
+        for raw in range(16384):
+            let group = others | (raw << (14 * i))
+            assert(read_word(group, i) == raw)
+    print("65536 alignment checks passed.")
+
+fn main():
+    let clean = pack4(0, 7, 19, 31)
+    print("Original group", clean)
+    assert(scan4(clean) == clean)
+    # Two damaged neighbours touch the same byte.
+    let damaged = clean ^ (1 << 13) ^ (3 << 14)
+    print("One single-bit and one double-bit fault", damaged)
+    assert(scan4(damaged) == clean)
+    print("Both corrected words match the originals.")
+    let mixed = damaged ^ (7 << 42)
+    print("Add a three-bit fault", mixed)
+    assert(scan4(mixed) == -1)
+    let substitute = pack4(0, 6, 19, 31)
+    assert(substitute != clean and scan4(substitute) == substitute)
+    print("A different valid payload passed the word checks. Compare the full file too.")
+    alignments()

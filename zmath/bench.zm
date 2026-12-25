@@ -1,0 +1,28 @@
+# Check the signed five-bit dot product used in ZChip's local calibration.
+# Each vector contains all 32 possible values in every block of 32.
+fn workload(size: i64, rounds: i64) -> i64:
+    assert(size >= 1 and size <= 65536)
+    assert(rounds >= 1 and size * rounds <= 1000000 and rounds <= 1000)
+    let left = zeros(size)
+    let right = zeros(size)
+    let stored_left = zeros(size)
+    let stored_right = zeros(size)
+    let scalar = 0
+    for i in range(size):
+        left[i] = (17 * i + 3) % 32 - 16
+        right[i] = (9 * i + 2) % 32 - 16
+        stored_left[i] = pack5(left[i])
+        stored_right[i] = pack5(right[i])
+        scalar += left[i] * right[i]
+    for rep in range(rounds):
+        assert(dot(left, right) == scalar)
+        assert(zdot(stored_left, stored_right) == scalar)
+    print("Values per vector", size, "rounds", rounds)
+    print("Products checked per method", size * rounds)
+    print("Signed dot, ordinary dot and scalar reference agree.")
+    return scalar
+
+fn main():
+    let result = workload(4096, 32)
+    assert(result == -8192)
+    print("Dot product", result)

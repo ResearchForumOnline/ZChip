@@ -1,0 +1,82 @@
+# P20. One Y rotation and a final X or Z measurement, simulated locally.
+# Use axis 0 for X, 1 for Z. The printed risk is expected squared error.
+fn readout(theta: f64, axis: i64) -> f64:
+    assert(axis == 0 or axis == 1)
+    qinit(1)
+    ry(0, theta)
+    if axis == 0:
+        h(0)
+    return prob(0) - prob(1)
+
+fn risk(k: i64, axis: i64, shots: i64, method: i64, detail: i64) -> f64:
+    assert(k >= 0 and k < 32 and shots >= 2 and shots <= 1000000000)
+    assert(method >= 0 and method <= 2)
+    let step = pi / 36.0
+    let theta = (2 * k - 31) * pi / 32.0
+    let target = readout(theta, axis)
+    let lo = i64(floor(theta / step))
+    let hi = lo + 1
+    let a = sin(hi * step - theta) / sin(step)
+    let b = sin(theta - lo * step) / sin(step)
+    let n = max(1, min(shots - 1, i64(round(shots * a / (a + b)))))
+    let left = readout(lo * step, axis)
+    let right = readout(hi * step, axis)
+    let weighted = a * left + b * right
+    assert(fabs(weighted - target) < 0.0000000001)
+    let nearest = readout(round(theta / step) * step, axis)
+    let bias = nearest - target
+    let mse1 = bias * bias + (1.0 - nearest * nearest) / shots
+    let mse2 = a * a * (1.0 - left * left) / n + b * b * (1.0 - right * right) / (shots - n)
+    if detail:
+        print("Payload", k, "axis", axis, "radians", theta)
+        print("Target", target, "nearest", nearest, "weighted", weighted)
+        print("Lower tick", lo, "weight", a, "shots", n)
+        print("Upper tick", hi, "weight", b, "shots", shots - n)
+        print("Nearest MSE", mse1, "bracket MSE", mse2)
+        if mse2 < mse1:
+            print("Use both angles. Expected MSE follows.")
+        else:
+            print("Use the nearest angle. Expected MSE follows.")
+    if method == 0:
+        return mse1
+    if method == 1 or mse2 < mse1:
+        return mse2
+    return mse1
+
+fn plan(k: i64, axis: i64, shots: i64) -> f64:
+    return risk(k, axis, shots, 2, 1)
+
+# Machine-readable rows for comparing all decisions to zchip-code phase.
+# Columns are payload, axis, nearest MSE, bracket MSE and selected MSE.
+fn ledger(shots: i64):
+    for k in range(32):
+        for axis in range(2):
+            let near = risk(k, axis, shots, 0, 0)
+            let both = risk(k, axis, shots, 1, 0)
+            print(k, axis, near, both, risk(k, axis, shots, 2, 0))
+
+fn sweep(shots: i64) -> i64:
+    let fixed = 0.0
+    let bracket = 0.0
+    let selected = 0.0
+    let choices = 0
+    for k in range(32):
+        for axis in range(2):
+            let near = risk(k, axis, shots, 0, 0)
+            let both = risk(k, axis, shots, 1, 0)
+            fixed += near
+            bracket += both
+            if both < near:
+                selected += both
+                choices += 1
+            else:
+                selected += near
+    print("Shots per axis", shots, "bracket choices", choices, "of 64")
+    print("RMSE nearest", sqrt(fixed / 64.0), "bracket", sqrt(bracket / 64.0), "selected", sqrt(selected / 64.0))
+    return choices
+
+fn main():
+    print("P20 expected errors. Simulated probabilities, no hardware shots.")
+    assert(sweep(128) == 40)
+    assert(sweep(1024) == 56)
+    assert(sweep(8192) == 64)

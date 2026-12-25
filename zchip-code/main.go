@@ -28,6 +28,7 @@ Engine (passed through to the zmath executable):
   zchip-code check FILE                zmath check
   zchip-code bridge                    zmath bridge (JSON lines on stdin)
   zchip-code mcp                       zmath mcp (local MCP server)
+  zchip-code q FILE.zq                 simulate a ZMath circuit
   zchip-code zmath [ARG ...]           raw passthrough to zmath
 
 Local quantum research (no account or engine required):
@@ -107,7 +108,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: zchip-code config path|show")
 			os.Exit(2)
 		}
-	case "run", "call", "check", "bridge", "mcp":
+	case "run", "call", "check", "bridge", "mcp", "q":
 		code, err := RunZMath(cfg, args...)
 		if err != nil {
 			fatal(err)

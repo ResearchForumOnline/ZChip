@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	_ "embed"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -12,7 +14,23 @@ import (
 // compare every entry with the independent scalar decoder in v14.go.
 const packedReject = 255
 
-var packedStates = func() (states [2][1 << 14]byte) {
+// The normal production path uses the ZMath Code output. Regenerate
+// from the repository root with go run ./release/maketables/main.go -write.
+// Keep the separate construction below for recovery from damaged table data.
+//
+//go:embed codebooks.lut
+var zmathStates []byte
+
+const zmathStatesSHA = "51e2c4fae8d8088d080cefced4785562ec8b5c4b57cb73b7e0d3139e4368a60d"
+
+var packedStates = loadPackedStates(zmathStates)
+
+func loadPackedStates(data []byte) (states [2][1 << 14]byte) {
+	if len(data) == 2*(1<<14) && fmt.Sprintf("%x", sha256.Sum256(data)) == zmathStatesSHA {
+		copy(states[0][:], data[:1<<14])
+		copy(states[1][:], data[1<<14:])
+		return
+	}
 	for cb, book := range codebookTables {
 		table := &states[cb]
 		for w := range table {
@@ -30,7 +48,7 @@ var packedStates = func() (states [2][1 << 14]byte) {
 		}
 	}
 	return
-}()
+}
 
 // ScanPackedV14 reports the same word counters as UnpackWords followed by
 // ScrubWords, without allocating a word slice or changing any input byte.

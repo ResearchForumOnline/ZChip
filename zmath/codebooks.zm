@@ -1,0 +1,124 @@
+# ZChip Auto and Server use one lookup byte per 14-bit word and codebook.
+# Role 0 uses ZMath's V14. Role 1 uses ZChip's F'-524 table, in payload order.
+fn load_book(book: vec, cb: i64):
+    assert(cb == 0 or cb == 1)
+    if cb == 0:
+        for p in range(32):
+            book[p] = v14(p)
+    else:
+        book[0] = 145
+        book[1] = 493
+        book[2] = 607
+        book[3] = 1190
+        book[4] = 1905
+        book[5] = 3042
+        book[6] = 3550
+        book[7] = 3596
+        book[8] = 5003
+        book[9] = 5821
+        book[10] = 5958
+        book[11] = 6251
+        book[12] = 6423
+        book[13] = 6772
+        book[14] = 7360
+        book[15] = 7480
+        book[16] = 8900
+        book[17] = 9020
+        book[18] = 9608
+        book[19] = 9963
+        book[20] = 10135
+        book[21] = 10426
+        book[22] = 10561
+        book[23] = 11383
+        book[24] = 12784
+        book[25] = 12834
+        book[26] = 13342
+        book[27] = 14477
+        book[28] = 15194
+        book[29] = 15779
+        book[30] = 15889
+        book[31] = 16237
+
+# Scalar reference. A distance of six keeps all radius-two balls disjoint.
+fn classify(word: i64, book: vec) -> i64:
+    for p in range(32):
+        let distance = popcount(word ^ book[p])
+        if distance == 0:
+            return 0
+        if distance <= 2:
+            return p + 1
+    return 255
+
+fn state(word: i64, cb: i64) -> i64:
+    if word < 0 or word >= 16384 or cb < 0 or cb > 1:
+        return 255
+    let book = zeros(32)
+    load_book(book, cb)
+    return classify(word, book)
+
+# Fill all clean and damaged entries by enumerating the correctable masks.
+# An overlap would make recovery ambiguous. Stop before emitting a table.
+fn fill_table(table: vec, book: vec):
+    for raw in range(16384):
+        table[raw] = 255
+    for p in range(32):
+        let clean = book[p]
+        assert(table[clean] == 255)
+        table[clean] = 0
+        for i in range(14):
+            let one = clean ^ (1 << i)
+            assert(table[one] == 255)
+            table[one] = p + 1
+            for j in range(i):
+                let two = one ^ (1 << j)
+                assert(table[two] == 255)
+                table[two] = p + 1
+
+# Build interface. No headings, blank lines or extra return value.
+# Line w+1 holds the V14 state in its low byte and F'-524 in its high byte.
+fn emit():
+    let book = zeros(32)
+    let standard = zeros(16384)
+    let alternate = zeros(16384)
+    load_book(book, 0)
+    fill_table(standard, book)
+    load_book(book, 1)
+    fill_table(alternate, book)
+    for w in range(16384):
+        print(standard[w] + 256 * alternate[w])
+
+fn audit(cb: i64):
+    let book = zeros(32)
+    let table = zeros(16384)
+    load_book(book, cb)
+    fill_table(table, book)
+    let separation = 14
+    for i in range(32):
+        for j in range(i):
+            separation = min(separation, popcount(book[i] ^ book[j]))
+    assert(separation == 6)
+    let valid = 0
+    let recovered = 0
+    let rejected = 0
+    for w in range(16384):
+        let tag = table[w]
+        assert(tag == classify(w, book))
+        if cb == 0:
+            assert(valid14(w) == (tag == 0))
+            if tag == 255:
+                assert(recover14(w) == -1)
+            else:
+                if tag != 0:
+                    assert(recover14(w) == tag - 1)
+        valid += tag == 0
+        recovered += tag > 0 and tag < 255
+        rejected += tag == 255
+    assert(valid == 32 and recovered == 3360 and rejected == 12992)
+    print("Role", cb, "minimum distance", separation)
+    print("  Valid", valid, "recoverable", recovered, "rejected", rejected)
+
+fn main():
+    print("ZChip word audit. Role 0 is V14. Role 1 is F'-524.")
+    audit(0)
+    audit(1)
+    print("All 32768 table entries agree with the distance check.")
