@@ -36,8 +36,8 @@
     <p class="tagline">Install it, and it looks after your AI models — storing them in a
     self-checking form that repairs bit damage by itself, and speeding up only the work
     that has been measured and certified. Nothing to set up. Nothing to watch.</p>
-    <p class="discipline">Every speed claim on this page is an issued certificate: a named workload, a named
-    control, a named machine. Everything else is labelled a result, a loss, or work in progress.</p>
+    <p class="discipline">Every speed claim on this page is an issued certificate: a named workload, the normal way, named and
+    measured, a named machine. Everything else is labelled a result, a loss, or work in progress.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#download">Download ZChip Auto</a>
       <a class="btn btn-ghost" href="#certificates">See the certificates</a>
@@ -104,7 +104,7 @@
         <p>Loading the V14-stored 0.6B model, ready to use, is 3.32× faster than the standard
         reader loading the ordinary file.</p>
         <dl>
-          <dt>Measured against</dt><dd>gguf-py reader + full dequantise</dd>
+          <dt>Measured against</dt><dd>the standard way of reading the model file, unpacking everything</dd>
           <dt>Machine</dt><dd>ZChip reference VM — 1.5 shared CPUs / 6 GiB</dd>
         </dl>
       </article>
@@ -114,7 +114,7 @@
         <p>Decoding the full 0.6B model file from its stored form runs 1.92× faster than the
         reference implementation of the same job.</p>
         <dl>
-          <dt>Measured against</dt><dd>NumPy reimplementation of the same transform</dd>
+          <dt>Measured against</dt><dd>the standard maths library's way of doing the same job</dd>
           <dt>Machine</dt><dd>ZChip reference VM — 1.5 shared CPUs / 6 GiB</dd>
         </dl>
       </article>
@@ -124,7 +124,7 @@
         <p>Encoding the full 0.6B model file into its stored form runs 1.77× faster than the
         reference implementation of the same job.</p>
         <dl>
-          <dt>Measured against</dt><dd>NumPy reimplementation of the same transform</dd>
+          <dt>Measured against</dt><dd>the standard maths library's way of doing the same job</dd>
           <dt>Machine</dt><dd>ZChip reference VM — 1.5 shared CPUs / 6 GiB</dd>
         </dl>
       </article>
@@ -134,7 +134,7 @@
         <p>Loading the V14-stored 0.6B model into GPU memory, ready to run, is 2.05× faster
         than the standard load path.</p>
         <dl>
-          <dt>Measured against</dt><dd>gguf-py full-dequantise load path</dd>
+          <dt>Measured against</dt><dd>the standard way of loading the model file, unpacking everything</dd>
           <dt>Machine</dt><dd>Kaggle — 2× Tesla T4 graphics cards</dd>
         </dl>
       </article>
@@ -145,15 +145,17 @@
         596,049,920 values, damage repaired on the spot — runs 2.30× faster on the card
         than checking it from the host.</p>
         <dl>
-          <dt>Measured against</dt><dd>Host LUT scrub (NumPy)</dd>
+          <dt>Measured against</dt><dd>checking the file the normal way on the computer's processor</dd>
           <dt>Machine</dt><dd>Kaggle — 2× Tesla T4 graphics cards</dd>
-          <dt>Scope</dt><dd>Measured on the uniform stored form; re-verification on the R3 form is still owed before this certificate is cited for R3 artefacts</dd>
+          <dt>Scope</dt><dd>Measured on the standard way ZChip stores a model; it still has to be re-checked on the newest way ZChip stores a model before this certificate is used for files stored the newest way</dd>
         </dl>
       </article>
     </div>
-    <p class="note">The three reference-VM certificates were likewise measured on the uniform stored
-    form; their re-measurement on the R3 form is recorded as pending in the certificate store.
-    The full store — medians, gates, verification notes — is
+    <p class="note">The three reference-VM certificates were likewise measured on the standard way
+    ZChip stores a model; their re-measurement on the newest way ZChip stores a model is
+    recorded as pending in ZChip's certificate set.
+    The full set — the middle value of every timing run, the pass/fail checks, and the
+    notes on how each result was verified — is
     <a href="https://github.com/ResearchForumOnline/ZChip/blob/main/certs/certificates.json">certificates.json</a>.</p>
     <p class="note honesty"><strong>Printed loss:</strong> one more job was measured on the same
     Kaggle machine — GPU funnel decode — and <strong>the ordinary method was faster</strong> (0.41×).
@@ -201,16 +203,16 @@
 
   <section id="download" class="section">
     <h2>Download ZChip Auto — v0.1.0</h2>
-    <p class="section-lede">Prebuilt binaries, Windows and Linux, with a SHA-256 manifest in the
-    repository. The binary carries a built-in <code>self-test</code>: Auto scores 23/23 on the
-    release build.</p>
+    <p class="section-lede">Prebuilt binaries, Windows and Linux, with a fingerprint list in the
+    repository, so you can verify the files are genuine. The program carries a built-in
+    <code>self-test</code>: Auto passes 23 out of 23 checks on the release build.</p>
     <div class="downloads">
       <div class="dl"><span>ZChip Auto — Windows</span><code>zchip-auto-windows-amd64.exe</code><span class="size">9,131,008 B</span></div>
       <div class="dl"><span>ZChip Auto — Linux</span><code>zchip-auto-linux-amd64</code><span class="size">9,054,273 B</span></div>
     </div>
     <div class="hero-actions">
       <a class="btn btn-primary" href="https://github.com/ResearchForumOnline/ZChip/releases">Get the release assets</a>
-      <a class="btn btn-ghost" href="https://github.com/ResearchForumOnline/ZChip/blob/main/release/manifests/v0.1.0-sha256.txt">SHA-256 manifest</a>
+      <a class="btn btn-ghost" href="https://github.com/ResearchForumOnline/ZChip/blob/main/release/manifests/v0.1.0-sha256.txt">Fingerprint list</a>
     </div>
     <p class="note">ZChip Auto installs per-user with no administrator rights, auto-starts, closes
     to the tray, pauses on battery and under load, keeps idle work within 25% of one core and
