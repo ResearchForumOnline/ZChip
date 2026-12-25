@@ -1,0 +1,12 @@
+# Build artefacts — release binaries ship on GitHub Releases, not in git
+*.exe
+/zchip-auto/zchip-auto
+/zchip-server/zchip-server
+/zchip-code/zchip-code
+
+# Local state and secrets — never commit
+.env
+*.key
+*.pem
+data/
+*.log

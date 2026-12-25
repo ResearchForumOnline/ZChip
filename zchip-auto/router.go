@@ -1,0 +1,179 @@
+package main
+
+// The auto-router (ARCHITECTURE.md sections 2.3 and 4).
+//
+// Whitelist only. A route requires BOTH:
+//   1. a valid certificate for the kernel on this machine class, and
+//   2. a local calibration win on this machine (bench mode writes
+//      calibration.json; lab numbers never overrule the user's own
+//      hardware).
+//
+// Anything else falls back to the host's normal path, silently, and
+// the decision is written to a local, user-readable log. Nothing is
+// uploaded, ever. Fallback is the default state, not an error.
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// Calibration records this machine's own benchmark outcomes.
+type Calibration struct {
+	MachineClass string            `json:"machine_class"`
+	Date         string            `json:"date"`
+	Wins         map[string]bool   `json:"wins"` // kernel -> locally confirmed win
+	Details      map[string]string `json:"details"`
+}
+
+// LoadCalibration reads calibration.json from the data directory.
+// Missing file = no local wins recorded yet.
+func LoadCalibration() (*Calibration, error) {
+	cal := &Calibration{Wins: map[string]bool{}, Details: map[string]string{}}
+	dir, err := DataDir()
+	if err != nil {
+		return cal, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "calibration.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return cal, nil
+	}
+	if err != nil {
+		return cal, err
+	}
+	if err := json.Unmarshal(data, cal); err != nil {
+		return cal, err
+	}
+	if cal.Wins == nil {
+		cal.Wins = map[string]bool{}
+	}
+	if cal.Details == nil {
+		cal.Details = map[string]string{}
+	}
+	return cal, nil
+}
+
+// SaveCalibration writes calibration.json to the data directory.
+func SaveCalibration(cal *Calibration) error {
+	dir, err := DataDir()
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(cal, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "calibration.json"), data, 0o644)
+}
+
+// MachineClass names the class certificates are issued against. The
+// skeleton uses one class for the reference floor (ARCHITECTURE.md
+// section 5.3); finer classes arrive with real certificates.
+func MachineClass() string { return "ref-vm-1.5cpu-6gib" }
+
+// Decision is one router decision, as written to the local log.
+type Decision struct {
+	Time     time.Time `json:"time"`
+	Kernel   string    `json:"kernel"`
+	Workload string    `json:"workload"`
+	Routed   bool      `json:"routed"`
+	Reason   string    `json:"reason"`
+}
+
+// Router makes and logs routing decisions.
+type Router struct {
+	mu        sync.Mutex
+	certs     *CertStore
+	cal       *Calibration
+	logPath   string
+	routed    int64
+	fellBack  int64
+	decisions []Decision // most recent, newest last, capped
+}
+
+// NewRouter builds a router from the loaded stores and opens the
+// local decision log in the data directory.
+func NewRouter(certs *CertStore, cal *Calibration) (*Router, error) {
+	dir, err := DataDir()
+	if err != nil {
+		return nil, err
+	}
+	return &Router{
+		certs:   certs,
+		cal:     cal,
+		logPath: filepath.Join(dir, "decisions.jsonl"),
+	}, nil
+}
+
+// Decide applies the router contract to one offered operation. It
+// does not execute anything; it answers "route or fall back", with
+// the reason, and logs the answer locally.
+func (r *Router) Decide(kernel, workload string) Decision {
+	d := Decision{Time: time.Now(), Kernel: kernel, Workload: workload}
+	cert, ok := r.certs.Lookup(kernel, MachineClass())
+	switch {
+	case !ok:
+		d.Reason = "no valid certificate for this kernel on this machine class; falling back"
+	case !r.cal.Wins[kernel]:
+		d.Reason = "certificate exists but no local calibration win on this machine; falling back"
+	default:
+		d.Routed = true
+		d.Reason = "certificate " + cert.ProtocolItem + " valid and local calibration confirms a win"
+	}
+	r.mu.Lock()
+	if d.Routed {
+		r.routed++
+	} else {
+		r.fellBack++
+	}
+	r.decisions = append(r.decisions, d)
+	if len(r.decisions) > 200 {
+		r.decisions = r.decisions[len(r.decisions)-200:]
+	}
+	r.mu.Unlock()
+	r.appendLog(d)
+	return d
+}
+
+func (r *Router) appendLog(d Decision) {
+	line, err := json.Marshal(d)
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	f.Write(append(line, '\n'))
+}
+
+// Stats returns routing counters and recent decisions for the
+// status page.
+func (r *Router) Stats() (routed, fellBack int64, recent []Decision) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	recent = append(recent, r.decisions...)
+	return r.routed, r.fellBack, recent
+}
+
+// Reload refreshes certificates and calibration from disk (the
+// update channel delivers new certificates as files; section 3.6).
+func (r *Router) Reload(cfg Config) error {
+	certs, err := LoadCertStore(cfg)
+	if err != nil {
+		return err
+	}
+	cal, err := LoadCalibration()
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.certs = certs
+	r.cal = cal
+	r.mu.Unlock()
+	return nil
+}

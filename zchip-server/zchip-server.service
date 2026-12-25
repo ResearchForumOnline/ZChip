@@ -1,0 +1,47 @@
+# ZChip Auto — Server edition, systemd unit (skeleton).
+#
+# System-wide install (model-serving host, runs as a dedicated
+# unprivileged user you create first):
+#   sudo useradd --system --home /var/lib/zchip-server zchip
+#   sudo install -m755 zchip-server-linux-amd64 /usr/local/bin/zchip-server
+#   sudo install -m644 certificates.json /var/lib/zchip-server/certificates.json
+#   sudo install -m644 zchip-server.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now zchip-server
+#
+# Per-user install works too: put the unit in
+# ~/.config/systemd/user/, drop the User= line, and point
+# ZCHIP_SERVER_DATA_DIR wherever you want the state (the
+# built-in default, when the variable is unset, is the per-user
+# data directory: ~/.local/share/zchip-server).
+#
+# The status/metrics endpoint binds loopback only; expose it to a
+# monitoring host through your own reverse proxy or SSH tunnel if
+# you must — the binary refuses non-loopback binds by design.
+
+[Unit]
+Description=ZChip Auto — Server edition (V14 vault scrub, router and agent service)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=zchip
+Group=zchip
+Environment=ZCHIP_SERVER_DATA_DIR=/var/lib/zchip-server
+ExecStart=/usr/local/bin/zchip-server serve
+Restart=on-failure
+RestartSec=5
+# Graceful shutdown: the service finishes its scrub cycle and
+# closes the listener on SIGTERM; 15 s is ample.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+# The service needs write access only to its data directory
+# (decision log, service log, calibration).
+ReadWritePaths=/var/lib/zchip-server
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

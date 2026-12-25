@@ -1,0 +1,1 @@
+{"providers":{"meta":{"api_key_env":"META_AI_API_KEY","endpoint":"","model":""},"openai":{"api_key_env":"OPENAI_API_KEY","endpoint":"https://api.openai.com/v1/chat/completions","model":"gpt-4o-mini"}},"zmath_path":"zmath"}

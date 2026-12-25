@@ -1,0 +1,19 @@
+=== zmath version ===
+ZMath Code 0.1.8 linux/amd64
+=== python ===
+Python 3.12.3
+numpy 1.26.4
+/usr/bin/python3
+=== machine ===
+runtime allocation: 1.5 shared CPUs, 6 GiB RAM (per session runtime)
+4
+model name	: AMD EPYC 9D25 126-Core Processor
+               total        used        free      shared  buff/cache   available
+Mem:            7997        7678         248         111         435         319
+Linux htch-runtime 7.0.0-58-generic #1 SMP PREEMPT_DYNAMIC Thu Dec 17 13:49:52 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+=== qiskit (venv) ===
+qiskit 2.6.3
+qiskit-aer 0.18.4
+numpy (venv) 2.5.5
+Name: gguf
+Version: 0.19.0
