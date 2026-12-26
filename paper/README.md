@@ -1,23 +1,45 @@
-# The ZChip paper
+# ZChip papers
+
+## ZChip and One Trillion Simulated Shots
+
+Shafaet Brady Hussain (2026). [*ZChip and One Trillion Simulated Shots*](../docs/zchip-trillion.pdf).
+[Zenodo DOI 10.5281/zenodo.25643449](https://doi.org/10.5281/zenodo.25643449).
+
+The author releases **only this PDF** under
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+The software, source code, data, logs and other project materials retain
+their existing terms. See [ZChip’s draft licence](../LICENSE.md).
+
+The paper examines one trillion simulated shots across 96 circuits.
+The simulator supplied both the samples and reference probabilities.
+Agreement with those references cannot independently establish simulator
+correctness or physical hardware performance.
+
+The original logs remain private. The public record includes the
+[P7 protocol](../zchip-code/results/P7-spec.md),
+[convergence analysis](../zchip-code/results/P7-convergence.md),
+[derived data](../zchip-code/results/P7-convergence.json) and
+[analysis script](../zchip-code/research/p7_convergence.py).
+A full replay requires the original logs.
+
+## Separate working paper in preparation
 
 **Hussain, S. B. — *ZChip: a simulated quantum processor in ZMath Code,
-and verified storage for a complete language model.*** Working paper,
-in preparation.
+and verified storage for a complete language model.***
 
-The paper's storage, coding-theory and kernel sections are complete and
-match the results files in [`../zchip-code/results/`](../zchip-code/results/).
-Two sections are prespecified and still pending results — the Tuna-9
-hardware validation (§11) and the embedded agent (§12) — and the paper
-will be published here and on Zenodo (DOI assigned at publication) when
-they land, with CC BY 4.0 licensing.
+The storage, coding-theory and kernel sections are complete and match
+the [results files](../zchip-code/results/). Two prespecified sections
+still await results, the Tuna-9 hardware validation (§11) and the embedded
+agent (§12). Publication here and on Zenodo is planned when both are ready.
+This separate manuscript has no DOI yet. Until then, cite the relevant
+results files directly.
 
-Until then, cite the results files directly; every number in them names
-its protocol item, machine and control.
+The manuscript draws on four earlier results by the author.
 
-The design composes four of the author's earlier results, each cited in
-the paper where it is used: the four-mode exact counter of *Quantum
-counters*; the anchored reset of *When a Second Reset Changes the
-Verdict*; the six-label readout of *Six labels suffice*
-(doi:10.5281/zenodo.25567741); and the changing-wall circuits of the
-*Quantum Seal* line — alongside *Quantumfied*, whose practical results
-ZChip's local tests independently replicate and extend.
+- The four-mode exact counter from *Quantum counters*
+- The anchored reset from *When a Second Reset Changes the Verdict*
+- The six-label readout from [*Six labels suffice*](https://doi.org/10.5281/zenodo.25567741)
+- The changing-wall circuits from the *Quantum Seal* series
+
+ZChip’s local tests also replicate and extend practical results from
+*Quantumfied*.

@@ -3,15 +3,49 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
-## Unreleased
+## v0.2.0
 
-- Auto and Code separated: two pages (Auto for everyone; Code + Server
-  for developers). The project site now opens on ZChip Auto alone —
-  install, certificates in plain words, licence, Auto downloads — and
-  ZChip Code + ZChip Server live on their own developer page
-  (`docs/code.html`), with the results record, hardware, papers and
-  the claims & losses register. One cross-link each way, nothing else
-  shared. The README presents the two sides separately to match.
+[Release notes](release/notes/v0.2.0.md) · [Downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.0) · [Checksums](release/manifests/v0.2.0-sha256.txt)
+
+### Applications
+
+- Windows x64 now has a per-user Auto installer with startup at sign-in.
+  Uninstalling keeps local data and backups. Portable Windows and Linux
+  executables remain available.
+- The [local monitor](docs/monitor.png) shows managed-file checks, repair
+  notes, four CPU comparisons and routing decisions. Auto verifies the
+  complete bundled model and backs up a damaged copy before restoring it.
+- Ask ZChip Mind matches short questions to eight topics and explains
+  current readings locally. It declines unfamiliar wording and cannot run
+  commands. Topic buttons remain available when model matching is unavailable.
+- Auto and Server support read-only `vault scan` for raw packed V14 streams.
+  Repairs preserve the previous file and stop if any word is rejected.
+  Both applications use loopback endpoints and require matching workload,
+  machine, certificate and local calibration evidence for routing.
+- The [Windows developer kit](release/developer/) bundles Code, Server,
+  ZMath Code 0.1.8 and [local programs and a circuit](zmath/).
+  [codebooks.zm](zmath/codebooks.zm) generates the lookup tables embedded in
+  Auto and Server. The [build tool](release/maketables/main.go) checks
+  the generated output against both tracked copies.
+- Code adds offline `phase` planning and `sweep` verification of complete
+  P7 simulation records. The [Auto website](docs/index.html) now includes
+  an interactive V14 decoder. [Code and Server](docs/code.html) have a
+  separate guide to downloads, commands and research.
+
+### Measurements and publication
+
+- In [P23](zchip-code/results/P23.md), the clean Windows file check fell
+  from 87.0283 to 54.9118 ms at the median against 0.1.0-dev. **Sparse
+  repair was slower**, rising from 128.5517 to 135.7528 ms. The new build
+  kept verified backups in all 15 timed repairs. [P22](zchip-code/results/P22.md)
+  measured in-memory operations separately.
+- [P20](zchip-code/results/P20.md) reports simulated readout accuracy,
+  shot budgets and circuit counts. [P7](zchip-code/results/P7-convergence.md)
+  reports convergence over one trillion simulated shots. Raw logs remain
+  private.
+- [*ZChip and One Trillion Simulated Shots*](docs/zchip-trillion.pdf)
+  is available through [Zenodo](https://doi.org/10.5281/zenodo.25643449).
+  CC BY 4.0 applies only to the new PDF. ZChip’s software terms are unchanged.
 
 ## v0.1.0 — 25 December 2026
 

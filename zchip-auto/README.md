@@ -1,37 +1,26 @@
-# ZChip — auto edition (skeleton)
+# ZChip Auto
 
-A tray-resident background service built on Brady's ZMath Code
-engine concepts. It routes only certificate-backed workloads,
-keeps weights in the self-checking V14 vault, hosts the embedded
-agent, and uploads nothing.
+Auto checks the local copy of ZChip Mind and can restore it from the copy inside the app. The monitor, integrity checks and guide run on your computer, with no account or telemetry.
 
-**Status: skeleton.** The certificates file ships empty of speed
-claims (`certificates.json` = `{"certificates": []}`), so the
-router routes nothing until ZChip Code issues real certificates
-from measured results. See `../PACKAGING.md` for what is
-functional, stubbed, or awaiting results.
+## Start on Windows
 
-## Run
+- **Install for this user.** Run [ZChip-Auto-Setup-x64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Auto-Setup-x64.exe). Setup has no settings to fill in. Auto starts at sign-in. Removing it through **Settings → Apps → Installed apps** keeps your data.
+- **Run a portable copy.** Double-click [zchip-auto-windows-amd64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-windows-amd64.exe). Starting at sign-in is optional. Use `autostart enable`, `autostart disable` or `autostart status` with the executable.
 
-```
-zchip-auto run        # service: status page on 127.0.0.1:38114
-zchip-auto bench      # before/after benchmark on this machine
-zchip-auto off|on     # the global off switch
-zchip-auto self-test  # built-in checks
-zchip-auto --help     # everything else
-```
+Closing the browser leaves Auto in the tray. The **Off** switch stops background checks and routing. Select **Quit ZChip** from the tray to exit.
 
-Zero configuration: the agent weights file `zchip-mind.v14`
-(format: `mind/v14store.py`, "ZCMIND14") is discovered beside the
-executable or in the data directory; no path or setting is needed.
-If it is absent or fails verification, the agent runs in
-rule-based mode and the status page says so.
+On Linux x64, download [Auto](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-linux-amd64), run `chmod +x zchip-auto-linux-amd64` followed by `./zchip-auto-linux-amd64 run`, then open <http://127.0.0.1:38114/>.
 
-## Licence
+## Use the monitor
 
-ZChip layer: source-available, noncommercial (ARCHITECTURE.md
-section 10). The V14 codebook is Brady's (ZMath Code, Apache 2.0;
-Quantum Seal V, CC BY 4.0 — see ZMath-Code/NOTICE).
+- **Check now** compares the entire managed file with its embedded original, including the header, scales and 5,623,808 weights. A repair keeps the previous file as a sibling `.bak-*` backup. Auto leaves custom weight files untouched.
+- **Ask ZChip Mind** explains the current session using local topic matching and prepared answers. Questions cannot change settings. Topic buttons also work when the model is unavailable.
+- **Run benchmarks** measures specific CPU tasks on this machine. The five research certificates describe other test environments. They do not predict a PC-wide speed increase.
 
-Shafaet Brady Hussain
-ORCID · 0009-0003-3420-7544
+Data normally lives in `%LOCALAPPDATA%\ZChip` on Windows and `$XDG_DATA_HOME/zchip` or `~/.local/share/zchip` on Linux. Set `ZCHIP_DATA_DIR` to choose another directory.
+
+## Raw V14 files
+
+Use `vault scan FILE WORDS` for a read-only check. **`vault scrub FILE WORDS` can rewrite the file.** Both require the exact word count of a raw, LSB-first packed V14 stream with zero padding. Keep GGUF, ZCMIND14 and ordinary documents out of these commands. Scrub skips a rewrite if any word is rejected and saves a backup on successful repair. Recovery assumes at most two changed bits per word. A valid word substituted for another requires a separate trusted reference.
+
+[Checksums](../release/manifests/v0.2.0-sha256.txt) · [Privacy](https://researchforumonline.github.io/ZChip/privacy.html) · [Licence](../LICENSING.md)

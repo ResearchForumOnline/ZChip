@@ -1,56 +1,147 @@
 # ZChip
 
-**ZChip — a simulated quantum processor in [ZMath Code](https://github.com/ResearchForumOnline/ZMath-Code), and verified storage for a complete language model.**
+**ZChip Auto checks all 5,623,808 weights in its local model, ZChip Mind,
+and can restore the managed file from a verified copy inside the app.**
+The monitor, guide and CPU benchmarks work offline without an account.
 
-ZChip comes in two separated editions — one for everyone, one for
-developers — each with its own page.
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Auto-Setup-x64.exe) ·
+[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-linux-amd64) ·
+[Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip)
 
-## ZChip Auto (for everyone)
+[Release notes](release/notes/v0.2.0.md) ·
+[SHA-256 checksums](release/manifests/v0.2.0-sha256.txt) ·
+[Website](https://researchforumonline.github.io/ZChip/) ·
+[Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
+[Monitor screenshot](docs/monitor.png) ·
+[Watch the film](https://www.youtube.com/watch?v=8Olt3gI9McQ)
 
-**<https://researchforumonline.github.io/ZChip/>**
+## Quick start
 
-- **ZChip Auto** — install it and it runs itself. It stores local AI
-  models in V14-coded form — a self-checking format that detects and
-  repairs bit damage at the moment of use — and accelerates **only**
-  the workloads that have been measured and certified, each one named
-  in [`certs/certificates.json`](certs/certificates.json). Tray-resident,
-  auto-starting, no telemetry, one visible off switch; everything is
-  monitored from inside the app.
+The Windows downloads are unsigned. Compare your download with the checksum manifest. For Windows setup, use
+`Get-FileHash .\ZChip-Auto-Setup-x64.exe` in PowerShell. On Linux, use
+`sha256sum zchip-auto-linux-amd64`.
 
-## For developers: ZChip Code + ZChip Server
+- **Windows setup** installs for your account. Choose **Install** and **Finish**.
+  Auto opens the monitor and registers startup at sign-in unless a startup
+  entry already exists. No administrator access or separate runtime is required.
+- **Portable Windows** opens the monitor when you double-click the executable.
+  Startup at sign-in is optional.
+- **Linux** users can run `chmod +x zchip-auto-linux-amd64`, then
+  `./zchip-auto-linux-amd64 run`. Open <http://127.0.0.1:38114/> on that computer.
 
-**<https://researchforumonline.github.io/ZChip/code.html>**
+On Windows, closing the tab leaves Auto in the tray. **Off** stops background
+checks and routing while keeping the vault readable. Choose **Quit ZChip** to
+exit. Removing the installed app through **Settings → Apps → Installed apps**
+keeps local data and repair backups. See [privacy and local storage](docs/privacy.html).
 
-- **ZChip Code** — the workbench. It designs and simulates a small
-  quantum processor in ZMath Code, and it is where every published
-  number is made: prespecified protocols, frozen pass criteria,
-  classical controls, and losses printed beside wins.
-- **ZChip Server** — the headless edition of the same verified layer,
-  for model-serving hosts and always-on machines: config by file,
-  scheduled vault scrub, router and agent as a service, loopback-only
-  status and metrics.
+### In the monitor
 
-## What it is / what it is not
+- **Check now** compares the entire managed file with the embedded original,
+  including its header and scales. Repairs keep the previous file as a backup.
+  Custom model overrides stay separate.
+- **Ask ZChip Mind** explains the current session. Choose one of eight topics or
+  ask a short question. The local matcher uses the bundled model’s token
+  embeddings to select a prepared explanation and fills in current readings.
+  It often declines unfamiliar wording. The topic buttons work independently.
+  Questions cannot change settings, and Auto sends no telemetry.
+- **Run benchmarks** compares clean and damaged V14 scans, a file scan and
+  a dot product against their baselines. Auto shows both medians from 11 runs
+  per method after warm-up. A file hash and a V14 scan do different work.
 
-- A new binary encoding, format and instruction set on ordinary
-  processors — **not** a replacement for binary arithmetic, and not a
-  new physical bit.
-- An exact classical simulation of a small quantum processor — **not** a
-  quantum processor, and no quantum computational advantage is claimed.
-- Verified storage for classical data — **not** quantum error correction.
-- Certified acceleration of named workloads on named machines — **not** a
-  whole-computer speedup. A workload is routed only where a certificate
-  exists, and only after a calibration run on your machine confirms the
-  win there.
+On the [held-out question set](zchip-auto/testdata/ask-audit.txt), the model
+matched 15 of 48 supported questions correctly, declined 33 and declined all
+30 unsupported questions. A word-overlap baseline matched 20 of 48 and declined
+29 of 30 unsupported questions. These results support using the topic buttons
+when precision matters. The guide has no general chat capability.
 
-## The receipts
+### Command line
 
-Every comparison below was prespecified in writing, with its pass
-criterion and its classical control fixed before any run. Full protocol
-and results files live in [`zchip-code/results/`](zchip-code/results/).
+Substitute the path to your executable for `zchip-auto`.
+
+| Command | Purpose |
+|---|---|
+| `zchip-auto self-test` | Run the built-in checks. |
+| `zchip-auto status` | Inspect the switch and live status. |
+| `zchip-auto ask "What does V14 check?"` | Ask the running guide about this session. |
+| `zchip-auto autostart status` | Check sign-in registration. Use `enable` or `disable` to change it. |
+| `zchip-auto vault scan FILE WORDS` | Inspect a raw packed V14 stream without changing it. |
+| `zchip-auto vault scrub FILE WORDS` | Attempt to repair the stream. **This can rewrite the file.** |
+
+Both vault commands need a complete, LSB-first 14-bit stream with zero
+padding and the exact word count. Scrub skips the rewrite if any word is
+rejected and keeps a sibling `.bak-*` file on successful repair. Recovery
+assumes at most two flips per word. A different valid word can pass a scan,
+so use a trusted reference to check the complete file. Keep GGUF files,
+ZCMIND14 containers and ordinary documents out of these commands.
+
+## Developer editions
+
+Extract the [Windows x64 developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip)
+in full. Open `Open-ZChip-Code.cmd` and try these commands.
+
+```bat
+.\zchip-code.exe check zmath\vault.zm
+.\zchip-code.exe run zmath\vault.zm
+.\zchip-code.exe run zmath\phase.zq
+```
+
+After reviewing the [examples](zmath/), open `Run-ZM-Tests.cmd` to verify the
+packaged files, check syntax and run the four `.zm` tests locally.
+
+- [ZChip Code](zchip-code/) detects the verified ZMath Code 0.1.8 runtime in
+  the Windows kit. Standalone builds can use a separate
+  [ZMath installation](https://github.com/ResearchForumOnline/ZMath-Code).
+  The offline `phase` planner and `sweep` log auditor work without the engine.
+  Only use the optional `ai ask` command if you want to send a prompt to a
+  configured external provider.
+- [ZChip Server](zchip-server/) runs scheduled vault checks and exposes status,
+  metrics and routing decisions on loopback. A route needs a valid certificate,
+  an exact workload and machine match, and a matching local calibration win.
+
+### How ZMath feeds the shipped applications
+
+[codebooks.zm](zmath/codebooks.zm) generates both lookup tables used by the
+packed scanners in [Auto](zchip-auto/packed_scan.go) and [Server](zchip-server/packed_scan.go).
+The build tool runs the ZMath audit, calls `emit` and packs the V14 and F′-524
+states into 32,768 bytes. Both binaries embed the tables. Routine scans work
+without a separate engine. See the [independent checks](zmath/VERIFICATION.md).
+
+With Go and ZMath Code 0.1.8 on PATH, run `go run ./release/maketables/main.go`
+from the repository root to check both tracked tables. Each edition is a
+separate Go module. Run `go test ./...` and `go build .` inside its directory.
+See [Windows builds](release/windows/), [kit packaging](release/developer/)
+or [all downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.0).
+
+## Research results
+
+The project studies V14 storage and the classical simulation of a small
+quantum processor. The measurements establish neither a system-wide speed
+increase nor a quantum hardware advantage.
+
+### Windows file checks and repair
+
+[P23](zchip-code/results/P23.md) timed `vault scrub` on one Windows x64 PC
+with a warm file cache. Each run included process launch, file I/O and exit.
+The stream contained 5,623,808 packed words from ZChip Mind, excluding the
+header and scales. Each condition used 15 alternating pairs.
+
+| Median time | 0.1.0-dev | 0.2.0 | Faster runs for 0.2.0 |
+|---|---:|---:|---:|
+| Clean input | 87.0283 ms | 54.9118 ms | 14 of 15 |
+| Sparse repair | 128.5517 ms | 135.7528 ms | 7 of 15 |
+
+**Repair was slower at the median.** All 15 repairs in 0.2.0 retained verified
+backups. The earlier build retained none. [P22](zchip-code/results/P22.md)
+measured a different task on 596,049,920 synthetic words. The direct clean
+scan took 0.3801 s versus 3.9892 s for unpacking and checking, entirely in
+memory.
+
+### Storage and simulation records
 
 | Result | The numbers | Record |
 |---|---|---|
+| Single-rotation readout (P20) | At 8,192 shots per axis, combining adjacent angles cut expected RMSE from 0.018934 to 0.007818 across 64 simulated targets. It required twice as many circuit executions. | [P20.md](zchip-code/results/P20.md) |
 | Two-flip fault recovery (P2) | V14 recovered **2,912 / 2,912** damaged words exactly, **0 silently wrong**, at 14 bits/value. Triple redundancy: 85.71% recovered, **480 silently wrong**, at 15 bits/value. | [P2.md](zchip-code/results/P2.md) |
 | A complete model, stored and recovered (P3) | ZBA-Mobile-0.6B — **596,049,920 quantised values** — round-tripped through V14 storage **byte-identical**, 0 undetected damaged weights. | [P3.md](zchip-code/results/P3.md) |
 | The scale-table hole, found and closed (P3b) | Fault injection found the one unprotected component: **320,000 / 320,000** single-bit faults in the per-row scale table changed outputs silently. The scales are now V14-coded too: **0 silently wrong** across 980,000 one-flip and 47,530,000 two-flip cases, at **+0.392%** total model size. | [P3b.md](zchip-code/results/P3b.md) |
@@ -58,72 +149,56 @@ and results files live in [`zchip-code/results/`](zchip-code/results/).
 | Simulator speed (P1) | The ZMath simulator beat Qiskit Aer on **132 / 132** workloads (1.64×–492×). A cached NumPy sampler beat ZMath on all 132 — that is the headline this project prints for sampling speed. | [P1.md](zchip-code/results/P1.md) |
 | The classical counter wins (P4) | A direct classical counter beat the quantum counter on wall time by roughly three orders of magnitude — as prespecified, and printed. | [P4.md](zchip-code/results/P4.md) |
 
-### Certified workloads (issued certificates)
+### Five research certificates
 
-A workload appears in ZChip Auto's router only if a certificate exists.
-The full store — kernel, workload, control, machine, protocol item,
-verification notes — is [`certs/certificates.json`](certs/certificates.json).
+These measurements use uniform V14 storage for **ZBA-Mobile-0.6B**, a separate
+research model. R3 requires its own measurements. Auto’s local CPU benchmarks
+and routing decisions are separate from these results. See the
+[certificate records](certs/certificates.json) for hardware, controls and verification notes.
 
 | Kernel | Workload | Factor | Control | Machine class |
 |---|---|---|---|---|
 | cold-load | Cold load of the V14-stored 0.6B model to fully dequantised tensors | **3.32×** | gguf-py reader + full dequantise | ZChip reference VM (1.5 shared CPUs / 6 GiB) |
 | funnel-decode | Funnel decode of the full 0.6B model file | **1.92×** | NumPy reimplementation of the same transform | ZChip reference VM |
 | funnel-encode | Funnel encode of the full 0.6B model file | **1.77×** | NumPy reimplementation of the same transform | ZChip reference VM |
-| gpu-cold-load | Cold load of the V14-stored 0.6B model into GPU memory | **2.05×** | gguf-py full-dequantise load path | Kaggle 2× Tesla T4 |
-| gpu-scrub | Integrity scrub of GPU-resident V14-stored weights | **2.30×** | Host LUT scrub (NumPy) | Kaggle 2× Tesla T4 — measured on the uniform stored form; R3-form re-verification pending |
+| gpu-cold-load | Cold load into GPU memory, 9.944 s vs 20.433 s | **2.05×** | gguf-py full dequantisation and transfer | Kaggle, one of two Tesla T4 GPUs |
+| gpu-scrub | Scan of GPU-resident weights, 2.922 s vs 6.706 s | **2.30×** | Host LUT scrub (NumPy) | Kaggle, one of two Tesla T4 GPUs |
 
-The three P8 certificates were also measured on the uniform stored form;
-their R3-form re-measurement is recorded as pending in the certificate
-notes. GPU funnel decode (P11 G2) was measured and **NumPy was faster** —
-no certificate, and the loss is printed in
-[P11's record](zchip-code/results/P11.md).
+The [P11 V4 confirmation run](zchip-code/results/P11.md) used an amended cold-load
+acceptance test. The load comparisons excluded lazy memory mapping. The resident
+scan excluded initial transfer. **NumPy won GPU delivery** in 2.121 s versus 5.172 s.
+NumPy started from extracted words, while ZMath read the `.z14` container.
+See [GPU-resident V14 storage, cold load and integrity scrubbing of a 0.6B model on commodity accelerators](https://www.academia.edu/184881755/GPU_resident_V14_storage_cold_load_and_integrity_scrubbing_of_a_0_6B_model_on_commodity_accelerators).
 
-## Quick start
+## Papers and reproducibility
 
-ZChip runs on top of **ZMath Code 0.1.8** (Apache 2.0), which is a
-separate project and is **not** vendored into this repository:
-<https://github.com/ResearchForumOnline/ZMath-Code>
+Hussain, S. B. (2026). [*ZChip and One Trillion Simulated Shots*](docs/zchip-trillion.pdf).
+[Zenodo DOI 10.5281/zenodo.25643449](https://doi.org/10.5281/zenodo.25643449).
+The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) grant applies
+only to that PDF. The software, source code, data and other project materials
+retain their existing terms.
 
-- **Downloads — ZChip Auto (for everyone):** prebuilt Windows and
-  Linux binaries are attached to
-  [GitHub Releases](https://github.com/ResearchForumOnline/ZChip/releases),
-  with a SHA-256 manifest in [`release/manifests/`](release/manifests/).
-  First run: it starts once, sits in the system tray, and does nothing
-  to any file you have not pointed it at. Conversion of a model is
-  always your explicit choice; your originals are never touched. One
-  visible off switch stops it entirely. No telemetry by default.
-- **Downloads — for developers (ZChip Code + ZChip Server):**
-  prebuilt Windows and Linux binaries for both editions are attached
-  to the same
-  [GitHub Releases](https://github.com/ResearchForumOnline/ZChip/releases)
-  page, under the same SHA-256 manifest.
-- **Build from source:** each edition is a self-contained Go module —
-  `zchip-auto/`, `zchip-server/`, `zchip-code/` — with a built-in
-  self-test (`self-test` subcommand).
+The [P7 analysis](zchip-code/results/P7-convergence.md) compares 96 simulated
+circuits with reference probabilities from the same simulator. Of the 49
+circuits with variable outcomes, 48 finished closer to the reference than
+they started. The raw logs are private. The repository includes
+[derived results](zchip-code/results/P7-convergence.json) and the
+[analysis script](zchip-code/research/p7_convergence.py). Replaying the
+full audit requires the original logs.
 
-## Reproduce the numbers
+The separate paper on the simulated processor and verified model storage
+remains in preparation. Its Tuna-9 hardware and embedded-agent sections
+are still pending. See the [paper record](paper/).
 
-Every published benchmark re-runs from the protocol and results files in
-[`zchip-code/results/`](zchip-code/results/) — each result names its
-protocol item, its machine, and its control. Reproducing, checking and
-publishing checks of any benchmark in this repository is explicitly
-permitted under the licence (see LICENSE.md §1); a refuted certificate
-is a contribution, and revocations are published in
-[CHANGELOG.md](CHANGELOG.md) with the losing numbers.
-
-## The paper
-
-*ZChip: a simulated quantum processor in ZMath Code, and verified storage
-for a complete language model* — working paper in preparation; the
-hardware (Tuna-9) and embedded-agent sections are prespecified and
-pending, and the paper will be published here and on Zenodo when they
-land. See [`paper/`](paper/).
+[Protocols and results](zchip-code/results/) describe the controls, hardware
+and inputs for the other experiments. [Section 1 of the draft licence](LICENSE.md)
+permits reproducing, checking and publishing checks of the benchmarks.
+[The changelog](CHANGELOG.md) records certificate revocations.
 
 ## Licence
 
-ZChip is licensed in three tiers (full draft text in
-[LICENSE.md](LICENSE.md); the boundary in plain language in
-[LICENSING.md](LICENSING.md)):
+ZChip has three licence tiers. Read the [full draft](LICENSE.md) and
+[plain-language summary](LICENSING.md).
 
 - **Tier 1 — noncommercial use is free, forever.**
 - **Tier 2 — a business with annual profit under US$1,000,000** gets a
@@ -134,11 +209,4 @@ ZChip is licensed in three tiers (full draft text in
 The underlying engine, **ZMath Code, is Apache 2.0** and is unaffected
 by this licence.
 
-## Citation
-
-Hussain, S. B. *ZChip: a simulated quantum processor in ZMath Code, and
-verified storage for a complete language model.* Working paper, 2026.
-DOI: not yet assigned (Zenodo, on publication).
-
-Shafaet Brady Hussain
-ORCID · 0009-0003-3420-7544
+Shafaet Brady Hussain · [ORCID 0009-0003-3420-7544](https://orcid.org/0009-0003-3420-7544)

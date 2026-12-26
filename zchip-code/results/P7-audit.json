@@ -1,0 +1,27 @@
+{
+  "shots": 1000000000000,
+  "batches": 175068,
+  "circuits": 96,
+  "bins": 9360,
+  "verified": true,
+  "families": {
+    "dir": {
+      "shots": 500000000000,
+      "batches": 125028,
+      "circuits": 36,
+      "bins": 9216
+    },
+    "small": {
+      "shots": 500000000000,
+      "batches": 50040,
+      "circuits": 60,
+      "bins": 144
+    }
+  },
+  "max_abs_dp": 0.00001009364677340141,
+  "max_abs_dp_circuit": "wall_fixed",
+  "max_abs_dp_bin": 1,
+  "mid_pass_restarts": 2,
+  "log_bytes": 198755591,
+  "log_sha256": "3ccad60848cf286e3fa7c2f0ebac6a91242ae74b1aaebcff829e306ec00669b0"
+}

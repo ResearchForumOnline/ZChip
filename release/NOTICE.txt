@@ -1,0 +1,17 @@
+ZChip 0.2.0
+Copyright 2026 Shafaet Brady Hussain. See LICENSE.md for the project terms.
+
+The 32-word V14 mapping is from Shafaet Brady Hussain, Quantum Seal V (2026).
+https://doi.org/10.5281/zenodo.25464668
+https://github.com/ResearchForumOnline/research/blob/main/papers/quantum-seal-v-1.0/vocabulary.csv
+The original table is CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+ZChip maps its labels to integer indices and precomputes recovery states.
+
+The applications include the Go runtime and standard library. The Go
+licence and disclaimer accompany this distribution in LICENSE-GO.txt.
+The separate ZMath Code runtime included with the Windows developer
+bundle carries its own Apache 2.0 licence and third-party notices.
+
+ZChip Mind is the format-1 model supplied with the author's Windows
+handover build. Its 5,623,808 values are separate from the 0.6B-weight
+research workload. Training data are not distributed here.

@@ -1,90 +1,60 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZChip — Privacy</title>
-<meta name="description" content="How the ZChip app handles privacy: it runs entirely on your own computer, collects no personal data, has no telemetry, and makes no network calls.">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09091a">
+  <title>ZChip Auto · Privacy and local storage</title>
+  <meta name="description" content="How ZChip Auto handles questions, files, local records and removal. Learn how optional providers work in ZChip Code.">
+  <link rel="icon" type="image/png" href="zchip.png">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-
-<header class="site-head">
-  <div class="head-inner">
-    <a class="brand" href="index.html">ZChip</a>
-    <nav>
-      <a href="index.html">ZChip Auto</a>
-      <a href="code.html">Developers</a>
-      <a href="privacy.html">Privacy</a>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap head">
+    <a class="brand" href="index.html"><img src="zchip.png" width="44" height="44" alt="">ZChip</a>
+    <nav aria-label="Main">
+      <a href="index.html">Auto</a>
+      <a href="code.html">Code &amp; Server</a>
+      <a href="code.html#results">Results</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
     </nav>
+    <a class="repo" href="https://github.com/ResearchForumOnline/ZChip">GitHub <span aria-hidden="true">↗</span></a>
   </div>
 </header>
-
-<main>
-
-  <section class="section">
-    <h2>Privacy</h2>
-    <p class="section-lede">This page describes the ZChip app itself — what it does with
-    information on the computer it is installed on. The short version: everything stays
-    on your machine.</p>
-
-    <div class="cards">
-      <article class="card">
-        <h3>Runs on your computer</h3>
-        <p>ZChip runs entirely on your own computer. Its work — checking and protecting
-        your model files, measuring its speed on your machine, and answering through its
-        built-in assistant — happens locally, on the machine in front of you.</p>
-      </article>
-
-      <article class="card">
-        <h3>No data collected</h3>
-        <p>ZChip collects no personal data. It has no telemetry: it does not track what
-        you do, does not build a profile, and does not report usage back to anyone.</p>
-      </article>
-
-      <article class="card">
-        <h3>No network calls</h3>
-        <p>ZChip makes no network calls and uploads nothing. There is no account to sign
-        into and no server it phones home to.</p>
-      </article>
-
-      <article class="card">
-        <h3>Logs and settings stay local</h3>
-        <p>The records ZChip keeps for itself — its settings, its calibration results for
-        your machine, and its activity log — live only in its own folder on your
-        computer. They are not copied anywhere else.</p>
-      </article>
-
-      <article class="card">
-        <h3>The built-in assistant is local too</h3>
-        <p>The assistant inside ZChip runs locally from the same single file as the rest
-        of the app. What you ask it and what it answers never leave your computer.</p>
-      </article>
-
-      <article class="card">
-        <h3>Removing ZChip</h3>
-        <p>Uninstalling removes the program. It leaves one thing behind: ZChip's data
-        folder, which sits in the app's data folder inside your user profile and holds
-        the local settings and logs described above. If you want it gone as well, delete
-        that folder after uninstalling — nothing else remains.</p>
-      </article>
-    </div>
-
-    <p>Questions about privacy and ZChip: <a href="mailto:shafaet85@gmail.com">shafaet85@gmail.com</a></p>
-    <p class="sign">Shafaet Brady Hussain</p>
-  </section>
-
+<main class="wrap" id="main">
+<article class="prose">
+    <p class="kicker">ZChip Auto · v0.2.0</p>
+    <h1>Privacy</h1>
+    <p class="lead">Auto runs on your computer. It requires no account and sends no telemetry, files, questions or results to the developer or external services.</p>
+    <h2>The local monitor and guide</h2>
+    <p>The monitor works offline. Your browser connects to Auto on the same computer, by default at <code>127.0.0.1:38114</code>. The executable provides the page, scripts, styles and logo.</p>
+    <p>ZChip Mind matches short questions to eight topics on your device. The guide uses the current status to explain a topic. It cannot change settings or run commands. Auto does not keep a question history. If you use the command-line guide, your shell may retain the command.</p>
+    <h2>What stays on disk</h2>
+    <p>Auto keeps the managed weights, settings, switch state, benchmark results and routing records in its data folder. Diagnostics can include file paths and workload names. Review screenshots and logs before sharing them.</p>
+    <dl>
+      <dt>Windows</dt><dd><code>%LOCALAPPDATA%\ZChip</code></dd>
+      <dt>Linux</dt><dd><code>$XDG_DATA_HOME/zchip</code> or <code>~/.local/share/zchip</code></dd>
+    </dl>
+    <p>You can override the folder with <code>ZCHIP_DATA_DIR</code> or a configuration beside the executable. If you choose a synced location, your sync service may copy these files.</p>
+    <h2>Repairs and backups</h2>
+    <p>Auto backs up a damaged managed file before restoring its bundled copy. The <code>vault scan</code> command reads a raw V14 stream without changing it. A successful repair with <code>vault scrub</code> leaves a <code>.bak-*</code> backup beside the stream. Protect backups like the originals.</p>
+    <h2>Stopping and removing Auto</h2>
+    <p>Turning Auto off pauses routing and background checks. The local monitor stays available. Choose <strong>Quit ZChip</strong> from the Windows tray to exit.</p>
+    <p>For an installed copy, open Windows Settings, choose Apps, then Installed apps, and uninstall ZChip Auto. For a portable copy, first disable any startup entry you enabled with <code>zchip-auto autostart disable</code>, then remove the executable. Both methods keep your local data and repair backups. Review those files before deleting them.</p>
+    <h2 id="providers">Code, Server and external websites</h2>
+    <p><a href="code.html">ZChip Code</a> is a separate tool. Its optional <code>ai ask</code> command sends the prompt to a configured provider under that provider’s terms. The <code>phase</code> and <code>sweep</code> commands work offline. Server stores its own configuration and logs and may repair configured targets.</p>
+    <p>This public website is hosted on GitHub Pages. Visiting it, following external links and downloading releases involve the respective websites. Auto does not need those sites to run.</p>
+    <h2>Questions</h2>
+    <p>Contact Shafaet Brady Hussain at <a href="mailto:shafaet85@gmail.com">shafaet85@gmail.com</a>.</p>
+  </article>
 </main>
-
 <footer>
-  <p class="sign">Shafaet Brady Hussain<br>ORCID · 0009-0003-3420-7544</p>
-  <p class="foot-links">
-    <a href="https://talktoai.org">talktoai.org</a> ·
-    <a href="https://github.com/ResearchForumOnline/ZChip">GitHub</a> ·
-    <a href="https://github.com/ResearchForumOnline/ZMath-Code">ZMath Code (Apache 2.0)</a>
-  </p>
-  <p class="foot-links"><a href="code.html">Developers: ZChip Code →</a> · <a href="privacy.html">Privacy</a></p>
+  <div class="wrap foot">
+    <div>Shafaet Brady Hussain <a href="https://orcid.org/0009-0003-3420-7544">ORCID 0009-0003-3420-7544</a></div>
+    <div><a href="index.html#licence">Licence</a><a href="privacy.html">Privacy</a><a href="mailto:shafaet85@gmail.com">Contact</a><a href="#top">Back to top ↑</a></div>
+  </div>
 </footer>
-
 </body>
 </html>
