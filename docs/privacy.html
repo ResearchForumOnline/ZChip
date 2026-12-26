@@ -25,7 +25,7 @@
 </header>
 <main class="wrap" id="main">
 <article class="prose">
-    <p class="kicker">ZChip Auto · v0.2.0</p>
+    <p class="kicker">ZChip Auto · v0.2.1</p>
     <h1>Privacy</h1>
     <p class="lead">Auto runs on your computer. It requires no account and sends no telemetry, files, questions or results to the developer or external services.</p>
     <h2>The local monitor and guide</h2>
@@ -34,15 +34,20 @@
     <h2>What stays on disk</h2>
     <p>Auto keeps the managed weights, settings, switch state, benchmark results and routing records in its data folder. Diagnostics can include file paths and workload names. Review screenshots and logs before sharing them.</p>
     <dl>
-      <dt>Windows</dt><dd><code>%LOCALAPPDATA%\ZChip</code></dd>
+      <dt>Windows</dt><dd><code>%LOCALAPPDATA%\ZChip</code> by default. For a packaged installation (MSIX), Windows can redirect new files to private storage for that app and Windows account.</dd>
       <dt>Linux</dt><dd><code>$XDG_DATA_HOME/zchip</code> or <code>~/.local/share/zchip</code></dd>
     </dl>
     <p>You can override the folder with <code>ZCHIP_DATA_DIR</code> or a configuration beside the executable. If you choose a synced location, your sync service may copy these files.</p>
     <h2>Repairs and backups</h2>
     <p>Auto backs up a damaged managed file before restoring its bundled copy. The <code>vault scan</code> command reads a raw V14 stream without changing it. A successful repair with <code>vault scrub</code> leaves a <code>.bak-*</code> backup beside the stream. Protect backups like the originals.</p>
-    <h2>Stopping and removing Auto</h2>
+    <h2 id="removal">Stopping and removing Auto</h2>
     <p>Turning Auto off pauses routing and background checks. The local monitor stays available. Choose <strong>Quit ZChip</strong> from the Windows tray to exit.</p>
-    <p>For an installed copy, open Windows Settings, choose Apps, then Installed apps, and uninstall ZChip Auto. For a portable copy, first disable any startup entry you enabled with <code>zchip-auto autostart disable</code>, then remove the executable. Both methods keep your local data and repair backups. Review those files before deleting them.</p>
+    <p>Before uninstalling, copy any repair backups or records you want to keep to a folder outside the app’s data folder. To remove an installed copy, open Windows Settings, choose Apps, then Installed apps, and uninstall ZChip Auto.</p>
+    <dl>
+      <dt>Windows setup from GitHub</dt><dd>The uninstaller keeps the data folder and repair backups. Review those files before deleting them.</dd>
+      <dt>Packaged installation (MSIX)</dt><dd>Windows removes files redirected into the package’s private storage during uninstall. Files outside that storage, including pre-existing files, may remain. <a href="https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes#uninstallation">How Windows removes packaged apps</a>.</dd>
+      <dt>Portable copy</dt><dd>Check <code>zchip-auto autostart status</code> first. Run <code>zchip-auto autostart disable</code> only if startup points to the copy you are removing. Removing the executable leaves the data folder in place.</dd>
+    </dl>
     <h2 id="providers">Code, Server and external websites</h2>
     <p><a href="code.html">ZChip Code</a> is a separate tool. Its optional <code>ai ask</code> command sends the prompt to a configured provider under that provider’s terms. The <code>phase</code> and <code>sweep</code> commands work offline. Server stores its own configuration and logs and may repair configured targets.</p>
     <p>This public website is hosted on GitHub Pages. Visiting it, following external links and downloading releases involve the respective websites. Auto does not need those sites to run.</p>
