@@ -414,7 +414,23 @@ plan's licence draft and the Store listing copy now carry these
 tiers. Nothing in this amendment publishes anything; the publication
 gate stands.
 
-*End of architecture. Next artefact after Phase 0 results: the Phase 1 certificate set. This document is revised only by dated amendment; the frozen protocol in DESIGN.md is not revised by this document at all.*
+## Amendment of 26 December 2026 · ZChip Licence 1.0
+
+The [final licence](../LICENSE.md) supersedes the outstanding drafting
+notes in the 25 December amendment. The Licensor confirmed the latest
+filed annual profit or equivalent, the first commercial deployment as
+the start of the 12-month trial and separate trials and licences per
+legal organisation, including subsidiaries unless agreed otherwise in
+writing. Commercial users may integrate ZChip into their own products
+and services. They may not resell ZChip itself, transfer their licence
+or grant commercial sublicences. The perpetual price of US$1,000,000
+per organisation includes all versions and upgrades. It applies at or
+above US$1,000,000 in annual profit and to continued commercial use
+after the trial. Noncommercial use and independent benchmark checks
+remain free.
+
+*End of architecture. This document is revised only by dated amendment.
+The frozen protocol in DESIGN.md is unchanged.*
 
 Shafaet Brady Hussain
 ORCID · 0009-0003-3420-7544

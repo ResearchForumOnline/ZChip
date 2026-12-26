@@ -3,6 +3,13 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## 26 December 2026 · ZChip Licence 1.0
+
+Finalised the [software licence](LICENSE.md) and its [summary](LICENSING.md).
+The commercial trial starts at first commercial deployment. Perpetual
+licences cover every upgrade. The paper and ZMath Code keep their
+separate licences. Historical release files retain their original contents.
+
 ## v0.2.1
 
 [ZChip Auto release notes](release/notes/v0.2.1.md) · [Checksums](release/manifests/v0.2.1-sha256.txt)

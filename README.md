@@ -193,20 +193,21 @@ remains in preparation. Its Tuna-9 hardware and embedded-agent sections
 are still pending. See the [paper record](paper/).
 
 [Protocols and results](zchip-code/results/) describe the controls, hardware
-and inputs for the other experiments. [Section 1 of the draft licence](LICENSE.md)
+and inputs for the other experiments. [Section 1 of the licence](LICENSE.md)
 permits reproducing, checking and publishing checks of the benchmarks.
 [The changelog](CHANGELOG.md) records certificate revocations.
 
 ## Licence
 
-ZChip has three licence tiers. Read the [full draft](LICENSE.md) and
+ZChip has three licence tiers. Read the [ZChip Licence 1.0](LICENSE.md) and
 [plain-language summary](LICENSING.md).
 
 - **Tier 1 — noncommercial use is free, forever.**
 - **Tier 2 — a business with annual profit under US$1,000,000** gets a
-  **free 12-month commercial trial**.
-- **Tier 3 — at annual profit of US$1,000,000 or more,** the commercial
-  licence is **US$1,000,000 per organisation, perpetual**.
+  **free 12-month commercial trial** from first commercial deployment.
+- **Tier 3 — at annual profit of US$1,000,000 or more, or after the trial,**
+  continued commercial use requires a written **US$1,000,000 licence per
+  organisation**. It covers every version and upgrade forever.
 
 The underlying engine, **ZMath Code, is Apache 2.0** and is unaffected
 by this licence.

@@ -8,7 +8,7 @@ Shafaet Brady Hussain (2026). [*ZChip and One Trillion Simulated Shots*](../docs
 The author releases **only this PDF** under
 [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 The software, source code, data, logs and other project materials retain
-their existing terms. See [ZChip’s draft licence](../LICENSE.md).
+their existing terms. See the [ZChip Licence 1.0](../LICENSE.md).
 
 The paper examines one trillion simulated shots across 96 circuits.
 The simulator supplied both the samples and reference probabilities.

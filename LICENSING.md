@@ -1,43 +1,34 @@
-# Licensing, in plain language
+# Using ZChip
 
-The full draft licence is [LICENSE.md](LICENSE.md). This page is the
-boundary, stated plainly.
+The [ZChip Licence 1.0](LICENSE.md) covers ZChip Auto, Code and Server.
+The following summary explains when you need a commercial licence.
 
-## The engine stays free
+| Use | Price and duration |
+| --- | --- |
+| Personal use, noncommercial research, teaching, hobbies and evaluation | Free forever |
+| Reproduce published benchmarks and publish independent checks | Free for everyone |
+| Commercial use below US$1,000,000 annual profit | Free for the first 12 months from the organisation’s first commercial deployment |
+| Commercial use at or above US$1,000,000 annual profit, or after the trial ends | One payment of US$1,000,000 per organisation, covering all versions and upgrades forever |
 
-**ZMath Code is Apache 2.0 — irrevocably, including for commercial use of
-the engine itself.** It is a separate project
-([ResearchForumOnline/ZMath-Code](https://github.com/ResearchForumOnline/ZMath-Code))
-and is not vendored into this repository. ZChip pins ZMath Code 0.1.8 and
-builds on it; nothing in the ZChip licence reaches back into the engine.
+## How the trial works
 
-The paid perimeter is the **ZChip layer**: the ZChip products (ZChip Auto,
-ZChip Server, ZChip Code), the ZChip brand, and the certified-results
-record. A third party may lawfully build their own layer on Apache-2.0
-ZMath Code; they may not take the ZChip products, names or certificates.
+Use profit from the latest filed annual accounts or equivalent filing.
+Reaching the threshold during a trial requires a written licence before
+continuing commercial use. Downloading the app alone does not start the
+trial. Updating it does not reset the trial.
 
-## The three tiers
+Each legal organisation counts separately, including subsidiaries unless
+the Licensor agrees otherwise in writing. The commercial rights allow
+integration into products and services. They do not allow resale of ZChip
+itself, a commercial sublicence or a transfer of the licence or trial.
 
-- **Noncommercial use is free.** Individuals, researchers, educators and
-  hobbyists pay nothing, forever.
-- **A business with annual profit under US$1,000,000** gets a **free
-  12-month commercial trial**, starting from its first commercial
-  deployment of the Software.
-- **At annual profit of US$1,000,000 or more**, the **commercial licence
-  is US$1,000,000 per organisation** — and it is **perpetual**: all
-  versions and upgrades, no renewal, no expiry.
+## Separate works
 
-Downloading the Software does not by itself grant a commercial right and
-does not itself begin a Tier 2 trial.
+[ZMath Code](https://github.com/ResearchForumOnline/ZMath-Code) remains
+under Apache 2.0, including commercial use of that engine. The [research
+paper](paper/) is CC BY 4.0. Third-party components retain their own terms.
 
-## Benchmarks are never fenced
+## Commercial enquiries
 
-Reproducing, checking and publishing checks of any benchmark or result
-published by the Licensor is explicitly permitted for everyone, under
-Tier 1. The licence must never be read to restrict it. If you refute a
-certificate, that is a contribution — see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Commercial licence enquiries
-
-Open an issue on this repository, or use the contact route on the
-author's site, <https://talktoai.org>.
+Contact [Shafaet Brady Hussain](mailto:shafaet85@gmail.com) for a written
+licence. The full [licence](LICENSE.md) sets out the rights and conditions.

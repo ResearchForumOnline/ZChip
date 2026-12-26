@@ -158,10 +158,11 @@ the same for every edition: **noncommercial use free**; a
 business with **annual profit under US$1,000,000** gets a
 **free 12-month commercial trial**; at **US$1,000,000 or
 more**, the **commercial licence is US$1,000,000 per
-organisation**. Drafting mechanics (profit per filed accounts;
-trial from first commercial deployment; per legal
-organisation) are Muse's drafting, held for Brady's
-confirmation.
+organisation**. The same fee applies to continued commercial use
+after the trial. The [final terms](../LICENSE.md) of 26 December
+2026 use the latest filed annual profit or equivalent, count the
+trial from first commercial deployment and cover every upgrade
+under a perpetual licence per legal organisation.
 
 ## The house law, applied to editions
 
