@@ -72,7 +72,7 @@ func main() {
 	switch cmd {
 	case "run":
 		open := len(os.Args) == 1 && runtime.GOOS == "windows"
-		if open {
+		if runtime.GOOS == "windows" {
 			detachOwnConsole()
 		}
 		os.Exit(cmdRun(open))
@@ -234,6 +234,10 @@ func cmdStatus() int {
 		fmt.Fprintln(os.Stderr, "Unexpected dashboard response:", resp.Status)
 		return 1
 	}
+	if !matchesProfile(resp) {
+		fmt.Fprintln(os.Stderr, "The monitor on this port does not match this data directory. Check the running version and status address.")
+		return 1
+	}
 	io.Copy(os.Stdout, resp.Body)
 	fmt.Println()
 	return 0
@@ -244,7 +248,8 @@ func cmdRoute(kernel, workload string) int {
 	if err != nil {
 		fatal(err)
 	}
-	if existingMonitor(cfg.StatusAddr) {
+	// The inner MSIX simulation must never contact the live desktop.
+	if os.Getenv("ZCHIP_SELFTEST_INNER") != "1" && existingMonitor(cfg.StatusAddr) {
 		var d Decision
 		if !localQuery(cfg.StatusAddr, "route", map[string]string{"kernel": kernel, "workload": workload}, &d) || d.Kernel != kernel || d.Workload != workload {
 			fmt.Fprintln(os.Stderr, "Could not confirm the route. Use the default path.")

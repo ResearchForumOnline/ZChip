@@ -97,6 +97,7 @@ type Service struct {
 	managed     bool
 	health      Health
 	openMonitor bool
+	profile     string
 }
 
 // NewService assembles the service: config, certificates, router,
@@ -124,10 +125,11 @@ func NewService(cfg Config) (*Service, error) {
 		health.Results = cal.Results
 	}
 	s := &Service{health: health,
-		cfg:    cfg,
-		certs:  certs,
-		router: router,
-		vault:  NewVault(),
+		profile: currentProfile(),
+		cfg:     cfg,
+		certs:   certs,
+		router:  router,
+		vault:   NewVault(),
 	}
 	// The agent: zero-config discovery, verify on load. Any failure
 	// is rule-fallback mode, stated, never hidden (AGENT.md 3-4).

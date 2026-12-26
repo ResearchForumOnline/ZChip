@@ -240,7 +240,7 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
         <button id="ask" disabled>Ask</button>
       </form>
       <div class="reply" aria-live="polite">
-        <p id="answer">I can explain your results and settings. Questions stay here and never change anything.</p>
+        <p id="answer">Ask about these results or choose a topic. Your questions stay on this PC.</p>
         <small id="source"></small>
       </div>
     </section>
@@ -376,7 +376,7 @@ function showResults(s) {
         if (["packed-clean","packed-sparse","vault-scrub"].includes(r.workload)) add(card,"p",r.detail);
         if (r.workload === "zdot") add(card,"p","This test includes decoding V14 values before multiplication.");
       } else {
-        add(card,"p",r.detail || "The saved result has no comparable pair of timings.");
+        add(card,"p","A timing was unavailable. Run the benchmarks again to compare both methods.");
       }
     }
   });

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -91,6 +92,12 @@ func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid dashboard host", http.StatusForbidden)
 		return
 	}
+	// A CLI request belongs to exactly one data directory. Browser requests
+	// originate from this monitor and use the normal same-origin checks.
+	if p := r.Header.Get(profileHeader); p != "" && p != s.profile {
+		http.Error(w, "different ZChip data directory", http.StatusConflict)
+		return
+	}
 	switch r.URL.Path {
 	case "/", "/api/status", "/zchip.png":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -104,6 +111,7 @@ func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.URL.Path == "/api/status" {
+			w.Header().Set(profileHeader, s.profile)
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(s.snapshot())
 			return
@@ -190,6 +198,28 @@ var monitorHash = func() string {
 	return base64.StdEncoding.EncodeToString(digest[:])
 }()
 
+// Compare the resolved local data directory without transmitting the path.
+// This separates instances on a shared port. It is not authentication.
+const profileHeader = "X-ZChip-Profile"
+
+func currentProfile() string {
+	dir, err := DataDir()
+	if err != nil {
+		return ""
+	}
+	path, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	digest := sha256.Sum256([]byte(path))
+	return base64.RawURLEncoding.EncodeToString(digest[:])
+}
+
+func matchesProfile(r *http.Response) bool {
+	p := r.Header.Get(profileHeader)
+	return p != "" && p == currentProfile()
+}
+
 func existingMonitor(addr string) bool {
 	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	r, err := client.Get("http://" + addr + "/api/status")
@@ -198,5 +228,5 @@ func existingMonitor(addr string) bool {
 	}
 	defer r.Body.Close()
 	var s StatusSnapshot
-	return r.StatusCode == 200 && json.NewDecoder(io.LimitReader(r.Body, 16<<20)).Decode(&s) == nil && s.Version == AppVersion && s.Agent.Mode != ""
+	return r.StatusCode == 200 && matchesProfile(r) && json.NewDecoder(io.LimitReader(r.Body, 16<<20)).Decode(&s) == nil && s.Version == AppVersion && s.Agent.Mode != ""
 }

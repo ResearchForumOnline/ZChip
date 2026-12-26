@@ -4,21 +4,23 @@
 and can restore the managed file from a verified copy inside the app.**
 The monitor, guide and CPU benchmarks work offline without an account.
 
-[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Auto-Setup-x64.exe) ·
-[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-windows-amd64.exe) ·
-[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/zchip-auto-linux-amd64) ·
-[Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip)
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Auto-Setup-x64.exe) ·
+[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/zchip-auto-linux-amd64) ·
+[Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 
-[Release notes](release/notes/v0.2.0.md) ·
-[SHA-256 checksums](release/manifests/v0.2.0-sha256.txt) ·
+[Release notes](release/notes/v0.2.1.md) ·
+[SHA-256 checksums](release/manifests/v0.2.1-sha256.txt) ·
 [Website](https://researchforumonline.github.io/ZChip/) ·
 [Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
 [Monitor screenshot](docs/monitor.png) ·
 [Watch the film](https://www.youtube.com/watch?v=8Olt3gI9McQ)
 
+Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server remain at 0.2.0.
+
 ## Quick start
 
-The Windows downloads are unsigned. Compare your download with the checksum manifest. For Windows setup, use
+The Windows downloads are unsigned. Quit any running copy from the tray before updating. Compare your download with the checksum manifest. For Windows setup, use
 `Get-FileHash .\ZChip-Auto-Setup-x64.exe` in PowerShell. On Linux, use
 `sha256sum zchip-auto-linux-amd64`.
 
@@ -77,7 +79,7 @@ ZCMIND14 containers and ordinary documents out of these commands.
 
 ## Developer editions
 
-Extract the [Windows x64 developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip)
+Extract the [Windows x64 developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 in full. Open `Open-ZChip-Code.cmd` and try these commands.
 
 ```bat
@@ -111,7 +113,7 @@ With Go and ZMath Code 0.1.8 on PATH, run `go run ./release/maketables/main.go`
 from the repository root to check both tracked tables. Each edition is a
 separate Go module. Run `go test ./...` and `go build .` inside its directory.
 See [Windows builds](release/windows/), [kit packaging](release/developer/)
-or [all downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.0).
+or [all downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.1).
 
 ## Research results
 

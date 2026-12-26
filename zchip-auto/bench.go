@@ -41,6 +41,14 @@ type BenchResult struct {
 }
 
 func medianDuration(ds []time.Duration) float64 {
+	if len(ds) == 0 {
+		return 0
+	}
+	for _, d := range ds {
+		if d <= 0 {
+			return 0
+		}
+	}
 	s := append([]time.Duration{}, ds...)
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
 	return float64(s[len(s)/2]) / float64(time.Millisecond)
@@ -52,9 +60,9 @@ func timeMedian(fn func()) float64 {
 	fn()
 	runs := make([]time.Duration, 11)
 	for i := range runs {
-		start := time.Now()
+		start := startMeasurement()
 		fn()
-		runs[i] = time.Since(start)
+		runs[i] = start.elapsed()
 	}
 	return medianDuration(runs)
 }
@@ -127,7 +135,7 @@ func runBenchmarks(health *Health) ([]BenchResult, error) {
 		ZChipMs:   scrubMs,
 		ControlMs: shaMs,
 		Control:   "SHA-256 pass over the same bytes",
-		Win:       scrubMs < shaMs,
+		Win:       false,
 		Detail:    fmt.Sprintf("%d words checked read-only. SHA-256 computes a digest of the same bytes. These are different tasks.", words),
 	})
 
@@ -167,10 +175,17 @@ func runBenchmarks(health *Health) ([]BenchResult, error) {
 		ZChipMs:   v14Ms,
 		ControlMs: naiveMs,
 		Control:   "naive scalar dot over plain values",
-		Win:       v14Ms < naiveMs,
+		Win:       v14Ms > 0 && v14Ms < naiveMs,
 		Detail: "in-app calibration harness arm (decode + dot over stored V14 words); " +
 			"the certified zdot kernel is a ZChip Code measurement, not this harness",
 	})
+
+	// A missing or unresolved interval must never win or replace a valid calibration.
+	for _, r := range results {
+		if r.ZChipMs <= 0 || r.ControlMs <= 0 {
+			return nil, fmt.Errorf("Timer could not resolve %s. Prior calibration was kept. Run the benchmarks again.", r.Workload)
+		}
+	}
 
 	// --- Record calibration ---
 	cal, err := safeCalibration(health)

@@ -3,6 +3,17 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## v0.2.1
+
+[ZChip Auto release notes](release/notes/v0.2.1.md) · [Checksums](release/manifests/v0.2.1-sha256.txt)
+
+- Keep the self-test decision log separate from a running desktop monitor.
+  Check for a matching data directory before using a live monitor from the CLI.
+- Time short Windows benchmarks with the performance counter and keep
+  existing calibration if a timing fails.
+- Release a dedicated console on Windows sign-in while retaining the tray icon.
+- Code, Server, the developer bundle and the published measurements are unchanged.
+
 ## v0.2.0
 
 [Release notes](release/notes/v0.2.0.md) · [Downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.0) · [Checksums](release/manifests/v0.2.0-sha256.txt)

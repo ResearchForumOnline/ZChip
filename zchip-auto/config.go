@@ -24,7 +24,7 @@ import (
 var errShortBuffer = errors.New("buffer too short for declared word count")
 
 // AppVersion identifies this release.
-const AppVersion = "0.2.0"
+const AppVersion = "0.2.1"
 
 // Config holds every tunable ZChip Auto exposes. All fields have
 // working defaults (see DefaultConfig).

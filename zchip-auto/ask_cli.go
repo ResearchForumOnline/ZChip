@@ -42,6 +42,11 @@ func localQuery(addr, endpoint string, input map[string]string, result any) bool
 	if err != nil {
 		fatal(err)
 	}
+	profile := currentProfile()
+	if profile == "" {
+		return false
+	}
+	req.Header.Set(profileHeader, profile)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", strings.TrimSuffix(origin, ":80"))
 	client := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

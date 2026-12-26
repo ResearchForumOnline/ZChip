@@ -28,9 +28,9 @@ func benchPacked(data []byte, n int, damaged bool) (BenchResult, error) {
 		var scores [2]VaultCounters
 		for i := 0; i < 2; i++ {
 			m := i ^ (pair & 1)
-			start := time.Now()
+			start := startMeasurement()
 			c, err := methods[m]()
-			dt := time.Since(start)
+			dt := start.elapsed()
 			if err != nil {
 				return BenchResult{}, err
 			}
@@ -46,5 +46,5 @@ func benchPacked(data []byte, n int, damaged bool) (BenchResult, error) {
 	}
 	z, control := medianDuration(samples[0]), medianDuration(samples[1])
 	shape := fmt.Sprintf("%d uniform V14 words, %d two-bit errors", n, recoverable)
-	return BenchResult{Workload: label, ZChipMs: z, ControlMs: control, Control: "Unpack then check", Win: z < control, Detail: shape + ". Both methods returned identical counts in memory. File reads and writes are excluded.", shape: shape}, nil
+	return BenchResult{Workload: label, ZChipMs: z, ControlMs: control, Control: "Unpack then check", Win: z > 0 && z < control, Detail: shape + ". Both methods returned identical counts in memory. File reads and writes are excluded.", shape: shape}, nil
 }
