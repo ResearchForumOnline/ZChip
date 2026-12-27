@@ -1,0 +1,297 @@
+{
+  "arch": "amd64",
+  "cases": [
+    {
+      "case": "clean_counts",
+      "verified_counters": {
+        "valid": 596049920,
+        "detected": 0,
+        "recovered": 0,
+        "rejected": 0,
+        "files_scrubbed": 0,
+        "bytes_scrubbed": 0,
+        "by_codebook": [
+          {
+            "valid": 596049920,
+            "detected": 0,
+            "recovered": 0,
+            "rejected": 0
+          },
+          {
+            "valid": 0,
+            "detected": 0,
+            "recovered": 0,
+            "rejected": 0
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "first": "reference",
+          "reference_ns": 3533891900,
+          "direct_ns": 351326200
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3817100700,
+          "direct_ns": 359703000
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3602548900,
+          "direct_ns": 340581800
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3538300800,
+          "direct_ns": 375641200
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3566524200,
+          "direct_ns": 365161500
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3589162700,
+          "direct_ns": 362969700
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3572061700,
+          "direct_ns": 364771200
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3732027100,
+          "direct_ns": 386939100
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3649202800,
+          "direct_ns": 366230600
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3574761800,
+          "direct_ns": 361670100
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3524139000,
+          "direct_ns": 366150500
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3526668200,
+          "direct_ns": 361074600
+        }
+      ],
+      "reference_median_ns": 3573411750,
+      "direct_median_ns": 363870450,
+      "reference_over_direct": 9.82056044946766,
+      "direct_paired_wins": 12,
+      "max_sampled_go_bytes": 2244454648
+    },
+    {
+      "case": "sparse_counts",
+      "verified_counters": {
+        "valid": 595453870,
+        "detected": 596050,
+        "recovered": 596050,
+        "rejected": 0,
+        "files_scrubbed": 0,
+        "bytes_scrubbed": 0,
+        "by_codebook": [
+          {
+            "valid": 595453870,
+            "detected": 596050,
+            "recovered": 596050,
+            "rejected": 0
+          },
+          {
+            "valid": 0,
+            "detected": 0,
+            "recovered": 0,
+            "rejected": 0
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "first": "reference",
+          "reference_ns": 3566449800,
+          "direct_ns": 414967600
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3580098700,
+          "direct_ns": 379521000
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3505322900,
+          "direct_ns": 397096800
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3547776800,
+          "direct_ns": 399909500
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3550148200,
+          "direct_ns": 406149400
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3511244800,
+          "direct_ns": 376741800
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3580152800,
+          "direct_ns": 406647200
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3564090600,
+          "direct_ns": 389145400
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3696655400,
+          "direct_ns": 414523700
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3665965200,
+          "direct_ns": 404127700
+        },
+        {
+          "first": "reference",
+          "reference_ns": 3701088300,
+          "direct_ns": 408677600
+        },
+        {
+          "first": "direct",
+          "reference_ns": 3566294300,
+          "direct_ns": 401465000
+        }
+      ],
+      "reference_median_ns": 3566372050,
+      "direct_median_ns": 402796350,
+      "reference_over_direct": 8.854032689223724,
+      "direct_paired_wins": 12,
+      "max_sampled_go_bytes": 2244438264
+    },
+    {
+      "case": "sparse_recovery",
+      "verified_counters": {
+        "valid": 595453870,
+        "detected": 596050,
+        "recovered": 596050,
+        "rejected": 0,
+        "files_scrubbed": 0,
+        "bytes_scrubbed": 0,
+        "by_codebook": [
+          {
+            "valid": 595453870,
+            "detected": 596050,
+            "recovered": 596050,
+            "rejected": 0
+          },
+          {
+            "valid": 0,
+            "detected": 0,
+            "recovered": 0,
+            "rejected": 0
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "first": "reference",
+          "reference_ns": 6209423200,
+          "direct_ns": 785059100
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6099942900,
+          "direct_ns": 740581700
+        },
+        {
+          "first": "reference",
+          "reference_ns": 6100834600,
+          "direct_ns": 747263500
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6093458800,
+          "direct_ns": 748424900
+        },
+        {
+          "first": "reference",
+          "reference_ns": 6083816800,
+          "direct_ns": 747708100
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6012019400,
+          "direct_ns": 810559900
+        },
+        {
+          "first": "reference",
+          "reference_ns": 6203485200,
+          "direct_ns": 750588400
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6005666500,
+          "direct_ns": 748311000
+        },
+        {
+          "first": "reference",
+          "reference_ns": 6041581300,
+          "direct_ns": 731802900
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6048057600,
+          "direct_ns": 730908400
+        },
+        {
+          "first": "reference",
+          "reference_ns": 6067698600,
+          "direct_ns": 780152000
+        },
+        {
+          "first": "direct",
+          "reference_ns": 6193698500,
+          "direct_ns": 750287400
+        }
+      ],
+      "reference_median_ns": 6088637800,
+      "direct_median_ns": 748367950,
+      "reference_over_direct": 8.135887967944111,
+      "direct_paired_wins": 12,
+      "max_sampled_go_bytes": 3287517432
+    }
+  ],
+  "clean_input_checksums": "passed after every case",
+  "clean_sha256": "2524e00a8b0f98d21cf324abe01041319535352e17d273edcc7bdaf6fc61e7cd",
+  "damaged_words": 596050,
+  "finished_utc": "2026-12-27T08:17:34.045356Z",
+  "go": "go1.27.5",
+  "gomaxprocs": 2,
+  "input": "synthetic uniform V14",
+  "logical_cpus": 4,
+  "os": "windows",
+  "packed_bytes": 1043087360,
+  "recovery_byte_comparison": "passed on every warm-up and sample",
+  "seed": 20261225,
+  "started_utc": "2026-12-27T08:13:46.8682666Z",
+  "study": "P22",
+  "warmups_per_arm": 1,
+  "words": 596049920
+}

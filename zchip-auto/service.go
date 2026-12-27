@@ -224,24 +224,61 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 	}
 }
 
+var errMonitorRunning = errors.New("a matching ZChip monitor is already running")
+
+// Reserve the validated loopback address before opening or repairing the
+// managed model. Reopening Auto must not start a second check or change the
+// active session. A port collision alone never authorizes opening a page.
+func prepareMonitor(cfg Config, open bool) (*Service, net.Listener, error) {
+	if err := cfg.normalizeStatusAddr(); err != nil {
+		return nil, nil, err
+	}
+	ln, err := net.Listen("tcp", cfg.StatusAddr)
+	if err != nil {
+		// A first launch can take longer than the CLI probe deadline while
+		// verifying the model. Wait for this one local response, never poll.
+		if open && existingMonitorWithin(cfg.StatusAddr, 5*time.Second) {
+			return nil, nil, errMonitorRunning
+		}
+		return nil, nil, err
+	}
+	svc, err := NewService(cfg)
+	if err != nil {
+		ln.Close()
+		return nil, nil, err
+	}
+	svc.openMonitor = open
+	return svc, ln, nil
+}
+
 // Run starts the status server, the background loop and the tray,
 // and blocks until Quit or context cancellation.
 func (s *Service) Run(ctx context.Context) error {
-	srv := &http.Server{
-		Addr: s.cfg.StatusAddr, Handler: http.HandlerFunc(s.statusHandler),
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
-	}
 	ln, err := net.Listen("tcp", s.cfg.StatusAddr)
 	if err != nil {
 		return err
 	}
+	return s.runOn(ctx, ln)
+}
+
+// The HTTP server takes ownership of this listener.
+func (s *Service) runOn(ctx context.Context, ln net.Listener) error {
+	srv := &http.Server{
+		Addr: s.cfg.StatusAddr, Handler: http.HandlerFunc(s.statusHandler),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
+	}
+	// A request queued during startup can refresh custom model status as
+	// soon as Serve accepts it. Log a consistent snapshot.
+	s.mu.Lock()
+	agent := s.agentStatus
+	s.mu.Unlock()
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("zchip: status server: %v", err)
 		}
 	}()
 	log.Printf("zchip: status page at http://%s/ (local only)", s.cfg.StatusAddr)
-	log.Printf("zchip: agent mode %s — %s", s.agentStatus.Mode, s.agentStatus.Reason)
+	log.Printf("zchip: agent mode %s — %s", agent.Mode, agent.Reason)
 	log.Printf("zchip: %d valid certificates; routes require a certificate and a local calibration win",
 		s.certs.Count())
 

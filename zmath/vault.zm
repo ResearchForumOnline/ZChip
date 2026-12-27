@@ -1,4 +1,7 @@
 # Four V14 words fit in seven little-endian bytes. Work on a copy only.
+# This example uses zchip-offset16. It interprets primary V14 payload p
+# as p - 16. Call inspect_zmath for a ZMath pack5 word (zmath-twos5).
+# Both signed conventions use the same valid words. Never infer one.
 # Recovery assumes at most two bit flips per word. A valid substitution
 # needs a separate comparison with a trusted original.
 fn inspect(raw: i64) -> i64:
@@ -8,11 +11,27 @@ fn inspect(raw: i64) -> i64:
         print("Rejected word", raw, "- no candidate within two flips.")
         return -1
     if valid14(raw):
-        print("Valid word", raw, "signed value", p - 16)
+        print("Valid word", raw, "zchip-offset16 signed value", p - 16)
     else:
         print("Damaged word", raw, "candidate", v14(p), "changed bits", popcount(raw ^ v14(p)))
     print("Decoded payload follows.")
     return p
+
+fn inspect_zmath(raw: i64) -> i64:
+    if valid14(raw) == 0:
+        return -1
+    print("Valid word", raw, "zmath-twos5 signed value", signed5(raw))
+    return unv14(raw)
+
+fn to_offset16(word: i64) -> i64:
+    if valid14(word) == 0:
+        return -1
+    return v14(signed5(word) + 16)
+
+fn from_offset16(word: i64) -> i64:
+    if valid14(word) == 0:
+        return -1
+    return pack5(unv14(word) - 16)
 
 fn pack4(a: i64, b: i64, c: i64, d: i64) -> i64:
     return v14(a) | (v14(b) << 14) | (v14(c) << 28) | (v14(d) << 42)
@@ -53,6 +72,11 @@ fn alignments():
     print("65536 alignment checks passed.")
 
 fn main():
+    for i in range(32):
+        let signed = i - 16
+        assert(to_offset16(pack5(signed)) == v14(i))
+        assert(from_offset16(v14(i)) == pack5(signed))
+    assert(to_offset16(0) == -1 and from_offset16(0) == -1)
     let clean = pack4(0, 7, 19, 31)
     print("Original group", clean)
     assert(scan4(clean) == clean)

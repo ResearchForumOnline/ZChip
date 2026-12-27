@@ -11,6 +11,10 @@ import (
 // block ends on both a word and a byte boundary. Reject trailing bytes,
 // non-zero padding, changed metadata, partial reads and non-regular files.
 func ScanPackedFile(path string, n int) (VaultCounters, error) {
+	return localFileScans.scanFile(path, n)
+}
+
+func (p *packedFilePlan) scanFile(path string, n int) (VaultCounters, error) {
 	size, err := packedSize(n)
 	if err != nil {
 		return VaultCounters{}, err
@@ -42,11 +46,10 @@ func ScanPackedFile(path string, n int) (VaultCounters, error) {
 		if _, err := io.ReadFull(f, buf[:bytes]); err != nil {
 			return VaultCounters{}, err
 		}
-		c, err := ScanPackedV14(buf[:bytes], words)
-		if err != nil {
+		if err := checkPackedSize(buf[:bytes], words); err != nil {
 			return VaultCounters{}, err
 		}
-		total.add(c)
+		total.add(p.scan(buf[:bytes], words, size))
 		n -= words
 	}
 	if !same(f.Stat()) || !same(os.Lstat(path)) {

@@ -18,6 +18,18 @@ The monitor, guide and CPU benchmarks work offline without an account.
 
 Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server remain at 0.2.0.
 
+### New on the source branch
+
+**[Read the working paper on offline GGUF recovery](paper/gguf-recovery/)**. A 250.38 MB recovery file restored 36 deliberately damaged blocks in a 30.13 GB copy of Fit 3. The paper documents successful repairs, failure cases and the extra processing cost of double parity.
+
+* [Offline GGUF recovery](zchip-code/GGUF.md) recognises 16 Fit 3 and Muse Q downloads. Drop a complete model on the Windows Auto executable or use `zchip-server model FILE.gguf`. The first pass prepares a private recovery file. Repeat the action to check the model and create a verified copy if needed.
+* [Auto startup](zchip-code/results/monitor-startup.md) now retains 25.25 MiB less decoded data for the built-in guide. The [V14 scanner](zchip-code/results/scan-plan.md) compares serial and parallel work locally before using extra cores on large, uniform files.
+* [Signed V14 interchange](zmath/SIGNED.md) explains the two signed conventions. Explicit conversion preserved all 17,330 tested row scores on ZChip Mind.
+
+These changes require a source build. The packaged downloads above are unchanged. ZChip works on
+the files and operations it handles. Installing it does not accelerate
+unrelated applications or change your system performance settings.
+
 ## Quick start
 
 The Windows downloads are unsigned. Quit any running copy from the tray before updating. Compare your download with the checksum manifest. For Windows setup, use
@@ -147,7 +159,7 @@ memory.
 | Two-flip fault recovery (P2) | V14 recovered **2,912 / 2,912** damaged words exactly, **0 silently wrong**, at 14 bits/value. Triple redundancy: 85.71% recovered, **480 silently wrong**, at 15 bits/value. | [P2.md](zchip-code/results/P2.md) |
 | A complete model, stored and recovered (P3) | ZBA-Mobile-0.6B — **596,049,920 quantised values** — round-tripped through V14 storage **byte-identical**, 0 undetected damaged weights. | [P3.md](zchip-code/results/P3.md) |
 | The scale-table hole, found and closed (P3b) | Fault injection found the one unprotected component: **320,000 / 320,000** single-bit faults in the per-row scale table changed outputs silently. The scales are now V14-coded too: **0 silently wrong** across 980,000 one-flip and 47,530,000 two-flip cases, at **+0.392%** total model size. | [P3b.md](zchip-code/results/P3b.md) |
-| Per-role codebooks — R3 (P15) | Assigning codebooks per row-sensitivity class cut six-flip silent errors from **672 → 598.017 (−11.01%)** with every guarantee intact. R3 is the stock stored-form configuration. | [P15.md](zchip-code/results/P15.md) |
+| Per-role codebooks — R3 (P15) | For six flips, direct substitutions into a different valid word fell from 672 to 598.017 (−11.01%). **Wrong outputs across the full decoder rose from 34,720 to 35,237.879 (+1.49%).** These are weighted experimental counts. R3 remains the stock configuration. | [P15.md](zchip-code/results/P15.md) |
 | Simulator speed (P1) | The ZMath simulator beat Qiskit Aer on **132 / 132** workloads (1.64×–492×). A cached NumPy sampler beat ZMath on all 132 — that is the headline this project prints for sampling speed. | [P1.md](zchip-code/results/P1.md) |
 | The classical counter wins (P4) | A direct classical counter beat the quantum counter on wall time by roughly three orders of magnitude — as prespecified, and printed. | [P4.md](zchip-code/results/P4.md) |
 

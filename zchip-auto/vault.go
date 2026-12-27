@@ -70,17 +70,22 @@ func (v *Vault) Counters() VaultCounters {
 func (v *Vault) add(c VaultCounters) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.counters.Valid += c.Valid
-	v.counters.Detected += c.Detected
-	v.counters.Recovered += c.Recovered
-	v.counters.Rejected += c.Rejected
-	v.counters.Files += c.Files
-	v.counters.Bytes += c.Bytes
-	for i := range v.counters.ByCodebook {
-		v.counters.ByCodebook[i].Valid += c.ByCodebook[i].Valid
-		v.counters.ByCodebook[i].Detected += c.ByCodebook[i].Detected
-		v.counters.ByCodebook[i].Recovered += c.ByCodebook[i].Recovered
-		v.counters.ByCodebook[i].Rejected += c.ByCodebook[i].Rejected
+	v.counters.add(c)
+}
+
+// Add to a private result, or to a shared vault under its existing lock.
+func (v *VaultCounters) add(c VaultCounters) {
+	v.Valid += c.Valid
+	v.Detected += c.Detected
+	v.Recovered += c.Recovered
+	v.Rejected += c.Rejected
+	v.Files += c.Files
+	v.Bytes += c.Bytes
+	for i := range v.ByCodebook {
+		v.ByCodebook[i].Valid += c.ByCodebook[i].Valid
+		v.ByCodebook[i].Detected += c.ByCodebook[i].Detected
+		v.ByCodebook[i].Recovered += c.ByCodebook[i].Recovered
+		v.ByCodebook[i].Rejected += c.ByCodebook[i].Rejected
 	}
 }
 
@@ -202,7 +207,12 @@ func scrubPacked(path string, n int, layout packedLayout) (VaultCounters, error)
 	if err := checkPackedSize(data, n); err != nil {
 		return VaultCounters{}, fmt.Errorf("%s: %w", path, err)
 	}
-	c := layout.scan(data, n, nil)
+	var c VaultCounters
+	if layout.rows == nil {
+		c = localFileScans.scan(data, n, len(data))
+	} else {
+		c = layout.scan(data, n, nil)
+	}
 	c.Files = 1
 	c.Bytes = int64(len(data))
 	if c.Recovered == 0 || c.Rejected != 0 {
@@ -344,6 +354,10 @@ func replacePacked(path string, info os.FileInfo, original, repaired []byte) err
 // tensor's words are checked directly in the packed representation.
 // This check reports counts only. It never changes the agent file.
 func ScrubAgentWeights(path string) (VaultCounters, error) {
+	return localFileScans.scrubAgentWeights(path)
+}
+
+func (p *packedFilePlan) scrubAgentWeights(path string) (VaultCounters, error) {
 	data, err := readMindFile(path)
 	if err != nil {
 		return VaultCounters{}, err
@@ -386,10 +400,7 @@ func ScrubAgentWeights(path string) (VaultCounters, error) {
 		if err := checkPackedSize(body[off:off+packedBytes], t.Count); err != nil {
 			return total, err
 		}
-		split := &total.ByCodebook[CodebookV14]
-		scanPackedSpan(body[off:off+packedBytes], 0, t.Count, CodebookV14, split, nil)
-		total.Valid, total.Detected = split.Valid, split.Detected
-		total.Recovered, total.Rejected = split.Recovered, split.Rejected
+		total.add(p.scan(body[off:off+packedBytes], t.Count, len(data)))
 		off += packedBytes
 	}
 	if off != len(body) {

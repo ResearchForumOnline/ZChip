@@ -6,8 +6,8 @@ package main
 // in the format written by the model lane's exporter (mind/v14store.py,
 // format 1, "ZCMIND14"). That format is the shipping form of the P3
 // storage scheme (zchip/results/P3.md): every weight is a signed value
-// in the pack5 range -16..15 stored as one V14 word, quantised per row
-// with one float32 scale per row; words are bit-packed LSB-first.
+// in -16..15 encoded as one zchip-offset16 V14 word. Quantisation uses
+// one float32 scale per row. Words are bit-packed LSB-first.
 //
 // Layout: 8-byte magic "ZCMIND14" | uint32 LE header length | JSON
 // header | body. The body holds, per tensor in header order: the
@@ -64,6 +64,9 @@ type AgentStatus struct {
 	Valid     int       `json:"words_valid"`
 	Recovered int       `json:"words_recovered"`
 	Rejected  int       `json:"words_rejected"`
+
+	// SignedMapping reports how a successfully loaded model was decoded.
+	SignedMapping string `json:"signed_mapping,omitempty"`
 }
 
 // mindHeader mirrors the JSON header of a format-1 ZCMIND14 file.
@@ -206,6 +209,7 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 		return nil, status, nil
 	}
 	status.Mode = ModeModel
+	status.SignedMapping = "zchip-offset16"
 	status.Reason = "weights verified and loaded"
 	model.Status = status
 	return model, status, nil

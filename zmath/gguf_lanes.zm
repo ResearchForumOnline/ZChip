@@ -1,0 +1,35 @@
+# Independent placement experiment. This reads no model and changes no recovery file.
+# One group only. Mode 0 is ZCGGUF01. Mode 8 is an experimental row rotation.
+fn rotation(row: i64, mode: i64) -> i64:
+    if mode == 0:
+        return 0
+    return 1 + (row * (row + 1) // 2 % 127) % mode
+
+fn main(blocks: i64, width: i64, mode: i64):
+    assert(width >= 9 and width <= 128)
+    assert(blocks > width and blocks <= width * 128)
+    assert(mode == 0 or mode == 8)
+    let last = zeros(width)
+    let count = zeros(width)
+    let slots = zeros(width)
+    let low = blocks
+    let pairs = 0
+    let lag = 0
+    let shift = 0
+    for j in range(blocks):
+        if j > 0 and j % width == 0:
+            let row = j // width
+            shift = (shift + rotation(row - 1, mode)) % width
+        let lane = (j + shift) % width
+        if last[lane] > 0:
+            let gap = (j + 1) - last[lane]
+            if gap < low:
+                low = gap
+        last[lane] = j + 1
+        pairs = pairs + count[lane]
+        count[lane] = count[lane] + 1
+        let pos = j % width
+        if j >= width and slots[pos] == lane:
+            lag = lag + 1
+        slots[pos] = lane
+    print(low, lag, pairs)

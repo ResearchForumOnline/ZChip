@@ -15,6 +15,9 @@ data/
 *.bak-*
 .zchip-repair-*
 .zchip-mind-*
+.zchip-partial-*
+*.zcr
+*.gguf
 *.msix
 
 # Local test caches

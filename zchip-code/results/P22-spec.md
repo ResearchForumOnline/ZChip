@@ -29,5 +29,5 @@ For each warm-up and sample check all counters, including the V14 and F′ split
 To reproduce, run this command from `zchip-auto` in a shell with `ZCHIP_LARGE_BENCH=1` and `GOMAXPROCS=2`. A normal test run skips this workload.
 
 ```sh
-go test -run '^TestP22Scale$' -count=1 -timeout=30m -v scale_test.go v14.go vault.go agent.go packed_scan.go config.go bounded_file.go
+go test -run '^TestP22Scale$' -count=1 -timeout=30m -v .
 ```

@@ -1,0 +1,196 @@
+{
+  "go": "go1.27.5",
+  "platform": "windows/amd64",
+  "gomaxprocs": 2,
+  "clock": "QueryPerformanceCounter",
+  "data_blocks": 256,
+  "block_bytes": 65536,
+  "parity_bytes_per_method": 131072,
+  "pq_encoder_table_bytes": 262144,
+  "synthetic_seed": 20261227,
+  "synthetic_sha256": "f95f927e9edf3300dcbef9b503372462a8b9591d433b7865d5fe400df2e5df21",
+  "synthetic_checks": [
+    {
+      "erased_positions": [
+        0
+      ],
+      "xor": "exact",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        1
+      ],
+      "xor": "exact",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        255
+      ],
+      "xor": "exact",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        0,
+        1
+      ],
+      "xor": "exact",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        0,
+        2
+      ],
+      "xor": "refused",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        1,
+        255
+      ],
+      "xor": "refused",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        126,
+        255
+      ],
+      "xor": "exact",
+      "pq": "exact"
+    },
+    {
+      "erased_positions": [
+        0,
+        1,
+        2
+      ],
+      "xor": "refused",
+      "pq": "refused"
+    },
+    {
+      "erased_positions": [
+        2,
+        124,
+        252
+      ],
+      "xor": "refused",
+      "pq": "refused"
+    }
+  ],
+  "synthetic_encoding": {
+    "warmup_pairs": 2,
+    "pairs": [
+      {
+        "first": "xor",
+        "xor_ns": 1600400,
+        "pq_ns": 23281300
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1516000,
+        "pq_ns": 23540700
+      },
+      {
+        "first": "xor",
+        "xor_ns": 2262400,
+        "pq_ns": 24621100
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1414000,
+        "pq_ns": 23630200
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1433800,
+        "pq_ns": 22732300
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1682100,
+        "pq_ns": 23062400
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1484600,
+        "pq_ns": 22567700
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1492700,
+        "pq_ns": 22578900
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1431900,
+        "pq_ns": 22878800
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1827100,
+        "pq_ns": 23567000
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1402200,
+        "pq_ns": 22136700
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1747000,
+        "pq_ns": 22738900
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1520900,
+        "pq_ns": 22930800
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1439100,
+        "pq_ns": 22493300
+      },
+      {
+        "first": "xor",
+        "xor_ns": 1930600,
+        "pq_ns": 22900800
+      },
+      {
+        "first": "pq",
+        "xor_ns": 1724600,
+        "pq_ns": 24208100
+      }
+    ],
+    "xor_median_ns": 1518450,
+    "pq_median_ns": 22915800,
+    "pq_over_xor_median_time": 15.092,
+    "pq_faster_pairs": 0
+  },
+  "file_sample": {
+    "source_bytes": 30130932032,
+    "source_blocks": 459762,
+    "groups": 29,
+    "first_group_blocks": 15854,
+    "first_group_lanes": 124,
+    "selected_bytes": 16777216,
+    "selected_sha256": "d4c494d710830e74b091b533082b99ca8221a907707625d4839ce2e32435e260",
+    "erased_source_blocks": [
+      0,
+      124
+    ],
+    "in_memory": {
+      "erased_positions": [
+        0,
+        2
+      ],
+      "xor": "refused",
+      "pq": "exact"
+    },
+    "pq_restored_sha256": "d4c494d710830e74b091b533082b99ca8221a907707625d4839ce2e32435e260"
+  }
+}

@@ -2,6 +2,8 @@
 
 Auto checks the local copy of ZChip Mind and can restore it from the copy inside the app. The monitor, integrity checks and guide run on your computer, with no account or telemetry.
 
+**New in the source build.** To [protect a Fit 3 or Muse Q model](../zchip-code/GGUF.md), drop one original GGUF file onto the Windows Auto executable. Repeat the action to check and recover it. Auto checks its own bundled assistant in the background. It leaves other files alone until you select them. The download links below refer to the previous release.
+
 ## Start on Windows
 
 If you already have ZChip Auto, choose **Quit ZChip** in the tray before running the installer. The **Off** switch leaves the monitor running.

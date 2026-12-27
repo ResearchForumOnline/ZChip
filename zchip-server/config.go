@@ -32,7 +32,7 @@ var errShortBuffer = errors.New("buffer too short for declared word count")
 
 // ServerVersion is the skeleton version of the server edition. It
 // carries no performance claims.
-const ServerVersion = "0.2.0"
+const ServerVersion = "0.2.1-dev"
 
 // ScrubTarget is one packed V14 word-stream file the scrub
 // scheduler keeps verified: a raw packed stream whose word count

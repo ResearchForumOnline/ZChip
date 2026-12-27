@@ -25,6 +25,7 @@ type StatusSnapshot struct {
 	Health
 	CertificatesList []Certificate `json:"certificates_list"`
 	Version          string        `json:"version"`
+	ManagedMind      bool          `json:"managed_mind"`
 	Off              bool          `json:"off"`
 	SwitchWarning    string        `json:"switch_warning,omitempty"`
 	Pause            string        `json:"background_pause"`
@@ -51,6 +52,7 @@ func (s *Service) snapshot() StatusSnapshot {
 	}
 	s.mu.Lock()
 	agent := s.agentStatus
+	managed := s.managed
 	agent.Path = s.agentPath
 	power, load := s.power, s.loadPct
 	health := s.health
@@ -64,6 +66,7 @@ func (s *Service) snapshot() StatusSnapshot {
 	}
 	return StatusSnapshot{Health: health, CertificatesList: valid,
 		Version:          AppVersion,
+		ManagedMind:      managed,
 		Off:              off,
 		SwitchWarning:    warning,
 		Pause:            string(backgroundPause(off, power, load)),
@@ -221,7 +224,11 @@ func matchesProfile(r *http.Response) bool {
 }
 
 func existingMonitor(addr string) bool {
-	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return existingMonitorWithin(addr, time.Second)
+}
+
+func existingMonitorWithin(addr string, timeout time.Duration) bool {
+	client := http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	r, err := client.Get("http://" + addr + "/api/status")
 	if err != nil {
 		return false

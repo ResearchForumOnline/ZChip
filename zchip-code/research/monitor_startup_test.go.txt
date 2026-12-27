@@ -1,0 +1,159 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+)
+
+// The runner appends the reference loader and constructor from this checkout.
+
+type monitorTrial struct {
+	Task                string
+	Mode                string
+	Pair                int
+	Order               int
+	NS                  int64
+	AllocBytes          uint64
+	RetainedHeapDelta   int64
+	RetainedTensorBytes int64
+}
+
+// Equivalent to the old cmdRun startup sequence. Nothing opens a real tray,
+// launches a browser, or binds the installed service's port.
+func startFullReference(cfg Config) (*Service, net.Listener, error) {
+	svc, err := fullServiceForMeasurement(cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	svc.openMonitor = true
+	ln, err := net.Listen("tcp", cfg.StatusAddr)
+	if err != nil && existingMonitor(cfg.StatusAddr) {
+		return nil, nil, errMonitorRunning
+	}
+	return svc, ln, err
+}
+
+func measureMonitor(t *testing.T, task, mode string, pair, order int) monitorTrial {
+	t.Helper()
+	var before, immediate, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	// The service's timer uses QueryPerformanceCounter on Windows, where a
+	// successful reopen may complete in less than one tick of time.Now.
+	start := startMeasurement()
+	cfg, _, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var svc *Service
+	var ln net.Listener
+	if mode == "full" {
+		svc, ln, err = startFullReference(cfg)
+	} else {
+		svc, ln, err = prepareMonitor(cfg, true)
+	}
+	ns := start.elapsed().Nanoseconds()
+	runtime.ReadMemStats(&immediate)
+	var retained int64
+	if task == "reopen" {
+		if err != errMonitorRunning || svc != nil || ln != nil {
+			t.Fatalf("unexpected reopen: %v", err)
+		}
+	} else {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !svc.managed || svc.guide == nil || svc.health.Problem != "" || svc.agentStatus.Valid != 5_623_808 ||
+			svc.agentStatus.Mode != ModeModel || svc.agentStatus.SignedMapping != "zchip-offset16" || svc.agentStatus.Tensors != 77 ||
+			svc.agentStatus.Recovered != 0 || svc.agentStatus.Rejected != 0 {
+			t.Fatalf("verification: %+v %q", svc.agentStatus, svc.health.Problem)
+		}
+		if err := ln.Close(); err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range svc.agentModel.Values {
+			retained += int64(4 * cap(v))
+		}
+		for _, v := range svc.agentModel.Ints {
+			retained += int64(cap(v))
+		}
+		expect := int64(1600 * mindWidth * 4)
+		if mode == "full" {
+			expect = 5_623_808 * 5
+		}
+		if retained != expect {
+			t.Fatalf("retained arrays %d != %d", retained, expect)
+		}
+	}
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	runtime.KeepAlive(svc)
+	return monitorTrial{task, mode, pair, order, ns, immediate.TotalAlloc - before.TotalAlloc, int64(after.HeapAlloc) - int64(before.HeapAlloc), retained}
+}
+func TestMonitorStartupPaired(t *testing.T) {
+	dir := isolateDashboard(t)
+	cfg := DefaultConfig()
+	modelPath, err := managedMindPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureMind(modelPath); err != nil {
+		t.Fatal(err)
+	}
+	const trials = 20
+	fmt.Printf("METADATA %s %s/%s threads=%d stock=%d SHA=%x\n", runtime.Version(), runtime.GOOS, runtime.GOARCH, runtime.GOMAXPROCS(0), len(stockMind), sha256.Sum256(stockMind))
+	for _, task := range []string{"startup", "reopen"} {
+		if task == "reopen" {
+			svc, err := NewService(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewUnstartedServer(http.HandlerFunc(svc.statusHandler))
+			cfg.StatusAddr = server.Listener.Addr().String()
+			svc.cfg.StatusAddr = cfg.StatusAddr
+			server.Start()
+			defer server.Close()
+		} else {
+			probe, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.StatusAddr = probe.Addr().String()
+			probe.Close()
+		}
+		raw, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(dir, "config.json"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		var results []monitorTrial
+		for i := 0; i <= trials; i++ {
+			modes := [2]string{"full", "managed"}
+			if i%2 == 0 {
+				modes[0], modes[1] = modes[1], modes[0]
+			}
+			for j, mode := range modes {
+				r := measureMonitor(t, task, mode, i, j+1)
+				if i > 0 {
+					results = append(results, r)
+				}
+			}
+		}
+		for _, r := range results {
+			raw, _ := json.Marshal(r)
+			fmt.Printf("TRIAL %s\n", raw)
+		}
+	}
+}

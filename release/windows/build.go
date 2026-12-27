@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"image/png"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -64,7 +65,12 @@ func block(key string, text bool, value []byte, children ...[]byte) []byte {
 
 func versionInfo(product, filename, version string) ([]byte, error) {
 	var words [3]uint32
-	for i, part := range strings.Split(version, ".") {
+	numeric, dev := strings.CutSuffix(version, "-dev")
+	parts := strings.Split(numeric, ".")
+	if len(parts) != 3 {
+		return nil, fmt.Errorf("invalid application version %q", version)
+	}
+	for i, part := range parts {
 		n, err := strconv.ParseUint(part, 10, 16)
 		if err != nil {
 			return nil, err
@@ -73,7 +79,11 @@ func versionInfo(product, filename, version string) ([]byte, error) {
 	}
 	hi, lo := words[0]<<16|words[1], words[2]<<16
 	// VS_FIXEDFILEINFO, Windows NT 32-bit API, application file type.
-	fixed := packed([13]uint32{0xFEEF04BD, 0x10000, hi, lo, hi, lo, 0x3f, 0, 0x40004, 1})
+	var flags uint32
+	if dev {
+		flags = 2
+	} // VS_FF_PRERELEASE
+	fixed := packed([13]uint32{0xFEEF04BD, 0x10000, hi, lo, hi, lo, 0x3f, flags, 0x40004, 1})
 	var stringsTable [][]byte
 	for _, entry := range [][2]string{
 		{"CompanyName", "Shafaet Brady Hussain"},
@@ -171,7 +181,74 @@ func resources(version []byte, arch string) ([]byte, error) {
 	return packed(head, sh, section, relocs, sym, uint32(4)), nil
 }
 
-var appVersion = regexp.MustCompile(`(?m)^const (?:AppVersion|ServerVersion) = "([0-9]+\.[0-9]+\.[0-9]+)"`)
+var appVersion = regexp.MustCompile(`(?m)^const (?:AppVersion|ServerVersion) = "([0-9]+\.[0-9]+\.[0-9]+(?:-dev)?)"`)
+
+// Stage exactly the source files selected for this target. Preserve the
+// sibling layout so the local replacement for zchip-code still resolves.
+// Neither the research data nor arbitrary directories enter the build.
+func stageSources(root, module string, data []byte) (string, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var version string
+	copied := map[string]bool{}
+	for {
+		var pkg struct {
+			ImportPath          string
+			GoFiles, EmbedFiles []string
+			Standard            bool
+			Module              *struct{ Path string }
+		}
+		err := dec.Decode(&pkg)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if pkg.Standard {
+			continue
+		}
+		if pkg.Module == nil || (pkg.Module.Path != module && pkg.Module.Path != "zchip-code") {
+			return "", fmt.Errorf("unexpected package %q in local build", pkg.ImportPath)
+		}
+		mod := pkg.Module.Path
+		if !filepath.IsLocal(pkg.ImportPath) || (pkg.ImportPath != mod && !strings.HasPrefix(pkg.ImportPath, mod+"/")) {
+			return "", fmt.Errorf("invalid source package %q", pkg.ImportPath)
+		}
+		paths := []string{}
+		if !copied[mod] {
+			paths = append(paths, filepath.Join(mod, "go.mod"))
+			copied[mod] = true
+		}
+		for _, file := range append(pkg.GoFiles, pkg.EmbedFiles...) {
+			if !filepath.IsLocal(file) {
+				return "", fmt.Errorf("invalid module path %q", file)
+			}
+			paths = append(paths, filepath.Join(pkg.ImportPath, file))
+		}
+		for _, p := range paths {
+			body, err := os.ReadFile(p)
+			if err != nil {
+				return "", err
+			}
+			if pkg.ImportPath == module && strings.HasSuffix(p, ".go") {
+				if match := appVersion.FindSubmatch(body); match != nil {
+					version = string(match[1])
+				}
+			}
+			dst := filepath.Join(root, p)
+			if err = os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+				return "", err
+			}
+			if err = os.WriteFile(dst, body, 0644); err != nil {
+				return "", err
+			}
+		}
+	}
+	if version == "" {
+		return "", fmt.Errorf("no three-part AppVersion or ServerVersion constant in %s", module)
+	}
+	return version, nil
+}
 
 func build(edition, arch, out string) error {
 	product := "ZChip " + strings.ToUpper(edition[:1]) + edition[1:]
@@ -182,50 +259,25 @@ func build(edition, arch, out string) error {
 		return fmt.Errorf("choose an unused output path for %s", dest)
 	}
 	// Keep the checkout free of generated .syso files, even between builds.
-	stage, err := os.MkdirTemp(out, ".zchip-build-")
+	root, err := os.MkdirTemp(out, ".zchip-build-")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
+	defer os.RemoveAll(root)
+	stage := filepath.Join(root, module)
 	goCmd := func(dir string, args ...string) *exec.Cmd {
 		cmd := exec.Command("go", args...)
 		cmd.Dir, cmd.Stderr = dir, os.Stderr
 		cmd.Env = append(os.Environ(), "GOOS=windows", "GOARCH="+arch, "CGO_ENABLED=0", "GOWORK=off")
 		return cmd
 	}
-	list, err := goCmd(module, "list", "-json", ".").Output()
+	list, err := goCmd(module, "list", "-deps", "-json=ImportPath,GoFiles,EmbedFiles,Standard,Module", ".").Output()
 	if err != nil {
 		return err
 	}
-	var pkg struct{ GoFiles, EmbedFiles []string }
-	if err := json.Unmarshal(list, &pkg); err != nil {
+	version, err := stageSources(root, module, list)
+	if err != nil {
 		return err
-	}
-	var version string
-	files := append([]string{"go.mod"}, pkg.GoFiles...)
-	for _, file := range append(files, pkg.EmbedFiles...) {
-		if !filepath.IsLocal(file) {
-			return fmt.Errorf("invalid module path %q", file)
-		}
-		data, err := os.ReadFile(filepath.Join(module, file))
-		if err != nil {
-			return err
-		}
-		if strings.HasSuffix(file, ".go") {
-			if match := appVersion.FindSubmatch(data); match != nil {
-				version = string(match[1])
-			}
-		}
-		path := filepath.Join(stage, file)
-		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(path, data, 0644); err != nil {
-			return err
-		}
-	}
-	if version == "" {
-		return fmt.Errorf("no three-part AppVersion or ServerVersion constant in %s", module)
 	}
 	info, err := versionInfo(product, filename, version)
 	if err != nil {

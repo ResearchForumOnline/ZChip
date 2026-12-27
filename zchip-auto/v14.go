@@ -11,8 +11,9 @@ package main
 //   - recover14 returns the payload of the (unique, because the minimum
 //     distance is six) codeword within two bit flips, else -1.
 //
-// Signed values use pack5 semantics: payload = value + 16 for value in
-// -16..15, the same mapping the ZChip Mind store (mind/v14store.py) uses.
+// ZCMIND14 uses zchip-offset16 (payload = value + 16). ZMath pack5 uses
+// zmath-twos5 (payload = value & 31). Both assign all 32 V14 words, so
+// the word alone cannot identify the signed convention.
 
 import "math/bits"
 
@@ -175,8 +176,8 @@ func CodewordFor(cb int, p int) uint16 {
 	return codebookTables[cb][p]
 }
 
-// Pack5 returns the V14 word for a signed value in -16..15 (payload =
-// value+16). ok is false outside that range.
+// Pack5 encodes -16..15 as primary V14 using ZChip's zchip-offset16.
+// Values outside this range return ok=false.
 func Pack5(value int) (word uint16, ok bool) {
 	if value < -16 || value > 15 {
 		return 0, false
@@ -184,13 +185,35 @@ func Pack5(value int) (word uint16, ok bool) {
 	return Codewords[value+16], true
 }
 
-// Unpack5 strictly decodes a word back to its signed value.
+// Unpack5 strictly decodes a zchip-offset16 primary V14 word.
 func Unpack5(w uint16) (value int, ok bool) {
 	p := PayloadOf(w)
 	if p < 0 {
 		return 0, false
 	}
 	return p - 16, true
+}
+
+// FromZMathWord converts a known zmath-twos5 word to zchip-offset16.
+// Only exact primary V14 words are accepted. No masking or error recovery.
+func FromZMathWord(w uint16) (uint16, bool) {
+	return remapSignedV14(w)
+}
+
+// ToZMathWord converts a known zchip-offset16 word to zmath-twos5.
+// The same strict primary V14 checks apply in both directions.
+func ToZMathWord(w uint16) (uint16, bool) {
+	return remapSignedV14(w)
+}
+
+func remapSignedV14(w uint16) (uint16, bool) {
+	p := PayloadOf(w)
+	if p < 0 {
+		return 0, false
+	}
+	// The conventions differ by the top bit of the five-bit payload.
+	// Toggle that bit after strict decoding, then encode the new payload.
+	return Codewords[p^16], true
 }
 
 // PackWords bit-packs 14-bit words LSB-first, the packing used by the

@@ -7,16 +7,24 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
+
+	"zchip-code/modelauto"
 )
 
 func usage(out io.Writer) {
 	fmt.Fprintf(out, `ZChip %s (Auto)
 
 Usage:
+  zchip-auto model FILE.gguf
+                            Check or protect a Fit 3 or Muse Q download.
+                            On Windows you can also drop a model onto
+                            this executable. Repairs create a new copy.
   zchip-auto run            Start the background service (default).
                             Auto-starts at login when registered,
                             closes to the tray on Windows, serves a
@@ -68,6 +76,19 @@ func main() {
 	if len(args) > 0 {
 		cmd = args[0]
 		args = args[1:]
+	}
+	drop := len(args) == 0 && strings.EqualFold(filepath.Ext(cmd), ".gguf")
+	if drop || cmd == "model" {
+		if drop {
+			args = []string{cmd}
+		}
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		result := modelauto.Run(ctx, args, os.Stdout, os.Stderr, false)
+		cancel()
+		if drop {
+			showModelResult(result.Message, result.Code == 1 || result.Code == 2)
+		}
+		os.Exit(result.Code)
 	}
 	switch cmd {
 	case "run":
@@ -168,18 +189,17 @@ func cmdRun(open bool) int {
 	if err != nil {
 		fatal(err)
 	}
-	svc, err := NewService(cfg)
+	svc, ln, err := prepareMonitor(cfg, open)
+	if err == errMonitorRunning {
+		openStatusPage("http://" + cfg.StatusAddr + "/")
+		return 0
+	}
 	if err != nil {
 		fatal(err)
 	}
-	svc.openMonitor = open
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := svc.Run(ctx); err != nil {
-		if open && existingMonitor(cfg.StatusAddr) {
-			openStatusPage("http://" + cfg.StatusAddr + "/")
-			return 0
-		}
+	if err := svc.runOn(ctx, ln); err != nil {
 		fatal(err)
 	}
 	return 0

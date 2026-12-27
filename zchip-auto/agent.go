@@ -6,8 +6,8 @@ package main
 // in the format written by the model lane's exporter (mind/v14store.py,
 // format 1, "ZCMIND14"). That format is the shipping form of the P3
 // storage scheme (zchip/results/P3.md): every weight is a signed value
-// in the pack5 range -16..15 stored as one V14 word, quantised per row
-// with one float32 scale per row; words are bit-packed LSB-first.
+// in -16..15 encoded as one zchip-offset16 V14 word. Quantisation uses
+// one float32 scale per row. Words are bit-packed LSB-first.
 //
 // Layout: 8-byte magic "ZCMIND14" | uint32 LE header length | JSON
 // header | body. The body holds, per tensor in header order: the
@@ -65,6 +65,9 @@ type AgentStatus struct {
 	Valid     int       `json:"words_valid"`
 	Recovered int       `json:"words_recovered"`
 	Rejected  int       `json:"words_rejected"`
+
+	// SignedMapping reports how a successfully loaded model was decoded.
+	SignedMapping string `json:"signed_mapping,omitempty"`
 }
 
 // mindHeader mirrors the JSON header of a format-1 ZCMIND14 file.
@@ -84,7 +87,8 @@ type mindTensorEntry struct {
 	Count int    `json:"count"`
 }
 
-// MindModel is a fully decoded, verified weights file.
+// MindModel holds verified weights. LoadAgentWeights retains every tensor.
+// The bundled guide retains only the embedding values it actually uses.
 type MindModel struct {
 	Header mindHeader
 	// Values holds the dequantised float32 tensors by name:
@@ -136,15 +140,21 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 }
 
 // Decode the verified in-memory resource so a local file replacement between
-// checking and opening cannot change the guide.
+// checking and opening cannot change the guide. The guide uses just the
+// token embeddings, but its status must cover every tensor and codeword.
 func loadBundledMind(path string) (*MindModel, AgentStatus, error) {
 	if fmt.Sprintf("%x", sha256.Sum256(stockMind)) != mindSHA {
 		return nil, AgentStatus{Mode: ModeRuleFallback, Path: path}, errors.New("invalid embedded weights")
 	}
-	return decodeMind(stockMind, path)
+	return decodeMindTensors(stockMind, path, true)
 }
 
 func decodeMind(data []byte, path string) (*MindModel, AgentStatus, error) {
+	return decodeMindTensors(data, path, false)
+}
+
+// guideOnly changes which results are retained, never which bytes are checked.
+func decodeMindTensors(data []byte, path string, guideOnly bool) (*MindModel, AgentStatus, error) {
 	status := AgentStatus{Mode: ModeRuleFallback, Path: path}
 	if len(data) < 12 || string(data[:8]) != agentMagic {
 		status.Reason = "bad magic: not a ZCMIND14 file"
@@ -171,8 +181,11 @@ func decodeMind(data []byte, path string) (*MindModel, AgentStatus, error) {
 	model := &MindModel{
 		Header: header,
 		Values: make(map[string][]float32),
-		Ints:   make(map[string][]int8),
 	}
+	if !guideOnly {
+		model.Ints = make(map[string][]int8)
+	}
+	var scratch []int8
 	status.Name = header.Name
 	status.Tensors = len(header.Tensors)
 	off := 0
@@ -183,13 +196,10 @@ func decodeMind(data []byte, path string) (*MindModel, AgentStatus, error) {
 			status.Reason = "body too short for scale table of " + t.Name
 			return nil, status, nil
 		}
-		if !finiteScaleTable(body[off : off+scaleBytes]) {
+		scaleTable := body[off : off+scaleBytes]
+		if !finiteScaleTable(scaleTable) {
 			status.Reason = "non-finite scale in " + t.Name
 			return nil, status, nil
-		}
-		scales := make([]float32, t.Rows)
-		for i := range scales {
-			scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(body[off+i*4:]))
 		}
 		off += scaleBytes
 		// Words: bit-packed LSB-first, ceil(count*14/8) bytes.
@@ -204,21 +214,39 @@ func decodeMind(data []byte, path string) (*MindModel, AgentStatus, error) {
 			return nil, status, nil
 		}
 		off += packedBytes
-		ints := make([]int8, t.Count)
+		var ints []int8
+		if guideOnly {
+			// unpackMind overwrites the whole slice on success. No signed
+			// values escape the loop when loading the bundled guide.
+			if cap(scratch) < t.Count {
+				scratch = make([]int8, t.Count)
+			}
+			ints = scratch[:t.Count]
+		} else {
+			ints = make([]int8, t.Count)
+		}
 		if i := unpackMind(packed, ints, &status); i >= 0 {
 			status.Reason = fmt.Sprintf("word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected", i, t.Name)
 			return nil, status, nil
 		}
-		values := expandRows(ints, scales)
-		model.Ints[t.Name] = ints
-		model.Values[t.Name] = values
 		status.Values += t.Count
+		if !guideOnly {
+			model.Ints[t.Name] = ints
+		}
+		if !guideOnly || t.Name == "tok.weight" {
+			scales := make([]float32, t.Rows)
+			for i := range scales {
+				scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(scaleTable[i*4:]))
+			}
+			model.Values[t.Name] = expandRows(ints, scales)
+		}
 	}
 	if off != len(body) {
 		status.Reason = "unexpected data after final tensor"
 		return nil, status, nil
 	}
 	status.Mode = ModeModel
+	status.SignedMapping = "zchip-offset16"
 	status.Reason = "weights verified and loaded"
 	model.Status = status
 	return model, status, nil

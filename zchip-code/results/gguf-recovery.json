@@ -1,0 +1,148 @@
+{
+  "format": "ZCGGUF01",
+  "date": "2026-12-27",
+  "platform": "Windows x64",
+  "experiments": [
+    {
+      "title": "Vision projector",
+      "key": "projector",
+      "model_bytes": 921704832,
+      "recovery_bytes": 7659120,
+      "overhead": 0.8309731851335244,
+      "blocks": 14065,
+      "groups": 1,
+      "lane_counts": [
+        110
+      ],
+      "trusted_sha256": "f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca",
+      "damaged_sha256": "c24033a163025d8a7e4016bb14403a05bd5dce9ea1c047558be7082271660522",
+      "restored_sha256": "f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca",
+      "damaged_blocks": 8,
+      "repair_wall_seconds": 34.86,
+      "executable_sha256": "b36ef88601a75ebd19587038f122d418100557b3aacb532698e0d3dd5f3beb3a",
+      "expected_faults": {
+        "first_byte_xor": 1,
+        "offset": 458869,
+        "length": 327680,
+        "xor": 90,
+        "truncate": 91
+      }
+    },
+    {
+      "title": "Qwen3.5 9B",
+      "key": "qwen35",
+      "model_bytes": 5629109120,
+      "recovery_bytes": 46788880,
+      "overhead": 0.8311951145832469,
+      "blocks": 85894,
+      "groups": 6,
+      "lane_counts": [
+        112
+      ],
+      "trusted_sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+      "damaged_sha256": "f483bc83a0cc9a0888a052340fd1be8210e5588c32cef6cb7abeb93041433e5d",
+      "restored_sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+      "damaged_blocks": 8,
+      "repair_wall_seconds": 461.828,
+      "executable_sha256": "6b18088f95b0776b7d1a006dc49e24610dbdc73238317cc38e84c8309f7d1635",
+      "expected_faults": {
+        "first_byte_xor": 1,
+        "offset": 458869,
+        "length": 327680,
+        "xor": 90,
+        "truncate": 91
+      }
+    },
+    {
+      "title": "Muse Q Q2_K",
+      "key": "muse",
+      "model_bytes": 12039198688,
+      "recovery_bytes": 100250448,
+      "overhead": 0.8327003366089808,
+      "blocks": 183704,
+      "groups": 12,
+      "lane_counts": [
+        120
+      ],
+      "trusted_sha256": "b97f234ddcb26df4d55b446e3e8d1f4898379d1c277b5615861c01811486b5c5",
+      "damaged_sha256": "01b19429241dcdba4f2b76e1bff272e6bb730d95f2c0c62b1f4b8ab51f268903",
+      "restored_sha256": "b97f234ddcb26df4d55b446e3e8d1f4898379d1c277b5615861c01811486b5c5",
+      "damaged_blocks": 10,
+      "repair_wall_seconds": 300.828,
+      "executable_sha256": "be203c2da953e0d80c3d1a03cf66b884937424c1daedda809e8d1fd019fd4a5c",
+      "expected_faults": {
+        "first_byte_xor": 1,
+        "offset": 1245795,
+        "length": 458769,
+        "xor": 83,
+        "truncate": 91
+      },
+      "desktop_sha256": "58a819e64b61d30efb00888bd7d04efe2cb92097b92322e7f8f09a00f413f4bf",
+      "auto_protect_sec": 348.781,
+      "server_check_sec": 193.313
+    },
+    {
+      "title": "Fit 3 IQ3_S",
+      "key": "fit3",
+      "model_bytes": 30130932032,
+      "recovery_bytes": 250379920,
+      "overhead": 0.8309730337385137,
+      "blocks": 459762,
+      "groups": 29,
+      "lane_counts": [
+        124
+      ],
+      "trusted_sha256": "75bba0741abaccc7b28513815943cce13413792bbaf8ab43ef89161b577075bb",
+      "damaged_sha256": "17c0799fb3a9c81e8c3c675ffa53072a232c8bebc6ee804901696ef99a5b2f9d",
+      "restored_sha256": "75bba0741abaccc7b28513815943cce13413792bbaf8ab43ef89161b577075bb",
+      "damaged_blocks": 36,
+      "repair_wall_seconds": 1215.641,
+      "executable_sha256": "6b18088f95b0776b7d1a006dc49e24610dbdc73238317cc38e84c8309f7d1635",
+      "expected_faults": {
+        "offset_length_xor": [
+          [
+            0,
+            1,
+            1
+          ],
+          [
+            357719360,
+            32768,
+            90
+          ],
+          [
+            2078015545,
+            2097152,
+            51
+          ]
+        ],
+        "truncate": 91
+      }
+    }
+  ],
+  "control": {
+    "name": "projector",
+    "offsets": [
+      0,
+      7208960
+    ],
+    "blocked_lanes": 1,
+    "status": "unrecoverable",
+    "exit_code": 1,
+    "emitted_copy": false
+  },
+  "exclusions": [
+    {
+      "name": "Qwen3.5 first attempt",
+      "reason": "Unexpected extra changed block outside planned fault set",
+      "extra_block": 79420,
+      "extra_bytes": 1000,
+      "damaged_sha256": "c6c8a360ea2da5f52ab0b84ac248db765e0c2e183a246c9eb133023d5a57226f",
+      "repaired_sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d"
+    },
+    {
+      "name": "Fit 3 first attempt",
+      "reason": "Stopped after storage retries. Excluded from completed outcomes."
+    }
+  ]
+}

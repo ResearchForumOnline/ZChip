@@ -1,0 +1,278 @@
+{
+  "cli_sha256": "37c1f118503583faf822d2d660280bf9614547454e542476e7ed7786606474d3",
+  "commands": {
+    "auto": 84,
+    "check": 20
+  },
+  "divergences": [],
+  "false_recoveries": 0,
+  "fixtures": [
+    {
+      "bytes": 8392768,
+      "lanes": 2,
+      "recovery_bytes": 135280,
+      "recovery_sha256": "d05898f02caa79b1c69091005a11bdd5d641c60c4a382742947ab5765b78cfe8",
+      "sha256": "47deb77396910790f0319d5ad3f9e1bdf84bffb79b38756e5ff5d27665f4f20c"
+    },
+    {
+      "bytes": 16783424,
+      "lanes": 3,
+      "recovery_bytes": 204912,
+      "recovery_sha256": "9734d0e457d41d82490b7c8462e1cd50f2d943ca0e1b212b91213623612ca3d1",
+      "sha256": "daf05f914b050129b5a70f8ad1b0e9fbff4714a734d6fa74530a24a354532667"
+    },
+    {
+      "bytes": 25174080,
+      "lanes": 4,
+      "recovery_bytes": 274544,
+      "recovery_sha256": "97860d9ff744870af93688b51048984068b4fbbd8f618da2890b1ddefefeb8a9",
+      "sha256": "a8472e83502cee69f03484d4e395a266b51b8c441ae4c09e1f236f3d6d3e7fdc"
+    },
+    {
+      "bytes": 33564736,
+      "lanes": 5,
+      "recovery_bytes": 344176,
+      "recovery_sha256": "8bdf1cd29b9f8ac876a7240f7e35d1225afc6ec0d7a5a263bb1f553a45fd74e3",
+      "sha256": "e62347029ffea0232e8e43df4253fe406d434e056d26c90143bff4a2ce72c61c"
+    }
+  ],
+  "injections": 100,
+  "matrix_columns": [
+    "case",
+    "operation",
+    "2 lanes",
+    "3 lanes",
+    "4 lanes",
+    "5 lanes"
+  ],
+  "observations_sha256": "078ab608459a58f334e4e55d7374483aaa39dcf7ac3ce7bce8311d0179d98df5",
+  "observed": {
+    "healthy": 4,
+    "no JSON status": 32,
+    "recoverable": 9,
+    "repaired": 24,
+    "unrecoverable": 35
+  },
+  "passed": true,
+  "predicted_matrix": [
+    [
+      "healthy",
+      "auto",
+      "healthy",
+      "healthy",
+      "healthy",
+      "healthy"
+    ],
+    [
+      "header",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "single",
+      "check",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "adjacent",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "at_width",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "over_width",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "unaligned_width",
+      "check",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "one_per_lane",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "uniform_pair",
+      "check",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "uniform_width",
+      "check",
+      "recoverable",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "stride",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "long_stride",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "triple_collision",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "two_collisions",
+      "check",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "forty_scattered",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "short_tail",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "tail_at_width",
+      "auto",
+      "recoverable",
+      "recoverable",
+      "recoverable",
+      "recoverable"
+    ],
+    [
+      "tail_over_width",
+      "auto",
+      "blocked",
+      "blocked",
+      "blocked",
+      "blocked"
+    ],
+    [
+      "excess_tail_loss",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "extra_byte",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_magic",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_block_hash",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_parity",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_model_hash",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_seal_with_data",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    [
+      "side_truncated",
+      "auto",
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected"
+    ]
+  ],
+  "predictions": {
+    "blocked": 35,
+    "healthy": 4,
+    "recoverable": 33,
+    "rejected": 32
+  },
+  "protect_calls": 4,
+  "schema": "zchip-gguf-fault-matrix-v1",
+  "scope": "Synthetic single-group GGUF v3 files. Deterministic correctness cases only.",
+  "seed": 20261227,
+  "verified_outputs": 24
+}

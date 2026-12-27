@@ -1,5 +1,11 @@
 # ZChip papers
 
+## Model storage and recovery
+
+[Offline Recovery of Large GGUF Models with ZChip](gguf-recovery/) · [PDF](gguf-recovery/ZChip-Offline-GGUF-Recovery.pdf) · [Reproduction guide](../zchip-code/GGUF.md)
+
+Four controlled model-file repairs, 100 synthetic fault injections and a comparison of single and dual parity at the same storage cost. The paper also reports failures and the limits of each layout.
+
 ## ZChip in local language models
 
 [Shafaet Brady Hussain](https://orcid.org/0009-0003-3420-7544), TalkToAI · 27 December 2026

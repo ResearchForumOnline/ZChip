@@ -197,11 +197,12 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
     <section class="panel integrity">
       <div class="heading">
         <div>
-          <h2>V14 integrity <span class="badge" id="healthBadge">Waiting</span></h2>
+          <h2>Model integrity <span class="badge" id="healthBadge">Waiting</span></h2>
           <p id="checkedAt" role="status">Waiting for check history.</p>
         </div>
         <button type="button" id="check" disabled>Check now</button>
       </div>
+      <p id="coverage" class="fine">Checking which model ZChip looks after.</p>
       <p class="bad" id="healthError" role="alert" hidden></p>
       <dl class="metrics">
         <div><dt>Words checked</dt><dd id="checked">—</dd></div>
@@ -210,6 +211,11 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
         <div><dt>Rejected</dt><dd id="rejected">—</dd></div>
       </dl>
       <p id="scope" class="fine">Session totals include repeated checks of the same words.</p>
+      <details class="fine">
+        <summary>Protect a Fit 3 or Muse Q download</summary>
+        <p>On Windows, drop one original GGUF download onto the ZChip Auto executable. On Linux, run <code>zchip-auto model FILE.gguf</code>. Keep its original filename.</p>
+        <p>The first pass verifies the entire download and saves a private .zcr file alongside it. Repeat the action to check it. If recovery is possible, ZChip writes a separate verified copy. These files are checked only when you choose them.</p>
+      </details>
       <p id="integrityWarning" class="attention" role="status" hidden></p>
       <div class="weights">
         <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true">
@@ -327,6 +333,10 @@ function showIntegrity(s) {
   const v = s.vault || {}, a = s.agent || {}, when = stamp(s.health_checked_at);
   set("checkedAt", s.check_running ? "Checking local files…" : when ? "Last check · " + when : "No completed check recorded yet.");
   note("healthError", s.health_error);
+  set("coverage", s.managed_mind === true
+    ? "ZChip checks its built-in assistant, ZChip Mind. If the managed file is damaged, it can save the old file and restore a verified copy."
+    : s.managed_mind === false ? "A custom assistant file is selected. ZChip leaves the original in place."
+    : "These counts cover ZChip’s model checks in this session.");
   set("healthBadge",s.check_running?"Checking":s.health_error?"Review needed":when?"Checked":"Waiting");
   $("healthBadge").className = "badge " + (s.health_error?"bad":s.check_running||!when?"":"good");
   document.body.classList.toggle("busy",!!(s.check_running || s.bench_running));
@@ -485,7 +495,7 @@ function render(s) {
   note("certWarning",s.cert_warning);
   const pause = s.background_pause;
   set("powerState", s.off ? "off" : "on");
-  let detail = "Background checks are enabled on this computer.";
+  let detail = "Background checks are enabled for the local assistant.";
   if (s.off) detail = "Routing and new checks are off. The vault remains readable.";
   else if (pause === "on battery") detail = "Background checks are paused until you plug in." + (s.battery_pct >= 0 ? " Battery " + count(s.battery_pct) + "%." : "");
   else if (pause === "system under load") detail = "Background checks will resume when system load falls." + (s.load_pct >= 0 ? " Current load " + count(s.load_pct) + "%." : "");
@@ -501,7 +511,7 @@ function render(s) {
 }
 async function poll() {
   clearTimeout(timer);
-  if (pending || reader) return;
+  if (document.hidden || pending || reader) return;
   const request = new AbortController();
   reader = request;
   const timeout = setTimeout(() => request.abort(),8000);
@@ -522,7 +532,7 @@ async function poll() {
     if (reader === request) {
       reader = null;
       controls();
-      timer = setTimeout(poll,state && (state.bench_running || state.check_running) ? 1000 : 3000);
+      if (!document.hidden) timer = setTimeout(poll,state && (state.bench_running || state.check_running) ? 1000 : 3000);
     }
   }
 }
@@ -555,6 +565,12 @@ async function change(action) {
 $("powerSwitch").addEventListener("click",() => change(state.off ? "on" : "off"));
 $("check").addEventListener("click",() => change("check"));
 $("bench").addEventListener("click",() => change("bench"));
+// Pause only the tab's status reads. The local service and any running
+// verification continue independently. Never cancel a user's pending POST.
+document.addEventListener("visibilitychange",() => {
+  clearTimeout(timer);
+  if (!document.hidden) poll();
+});
 poll();
 </script>
 </body>

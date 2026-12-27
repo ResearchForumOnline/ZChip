@@ -2,8 +2,8 @@ package main
 
 import "encoding/binary"
 
-// Four 14-bit codes occupy seven bytes. Decode into the signed payload
-// array directly. The same lookup table as the scrubber handles faults.
+// Four 14-bit codes occupy seven bytes. Decode into the zchip-offset16
+// signed values directly. The scrubber table handles faults by payload.
 // Returns the first rejected index, or -1 for a complete decode.
 func unpackMind(data []byte, out []int8, status *AgentStatus) int {
 	table := &packedStates[CodebookV14]

@@ -1,0 +1,78 @@
+[
+  {
+    "files": {
+      "SpectraMind-Q-ZChip-Fit3-Q8_0.gguf": {
+        "bytes": 60248942976,
+        "sha256": "03200100214be962e3af227ccbb8998c5811e57c6ce56e12f580ee6f684eb96c"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-IQ3_S.gguf": {
+        "bytes": 30130932032,
+        "sha256": "75bba0741abaccc7b28513815943cce13413792bbaf8ab43ef89161b577075bb"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-IQ4_XS.gguf": {
+        "bytes": 32292252288,
+        "sha256": "4e67b29cda7ad58977a4bc2708cce293f8443e9758e5112d37dec6bbf189dcbd"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-Q2_K_XL.gguf": {
+        "bytes": 27937507968,
+        "sha256": "8fb5fb077d3e89c4abf5f30d660d691fa4815531498af581f26e5aaefd636e7c"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-Q3_K_XL.gguf": {
+        "bytes": 31136713344,
+        "sha256": "a9d68021a84e0ddb6b807e67f246de203a2cdff67daca64205839a67a04766b3"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-Q4_K_M.gguf": {
+        "bytes": 35440298624,
+        "sha256": "a9413ab7d3b6cefa11237c5bc9a1222ae7c3876b9bb4858c66c76d9382f25c5c"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-Q5_K_M.gguf": {
+        "bytes": 42633878656,
+        "sha256": "30bbc4a4d316cc5d2036a5da4bbe687e2f188c2675ccc92904c66291b7098e6f"
+      },
+      "SpectraMind-Q-ZChip-Fit3-UD-Q6_K.gguf": {
+        "bytes": 51203181184,
+        "sha256": "1db138398dec909db8f7df3a8baac2af1e965f0e29d85d1371dd4ecca8dc26e7"
+      }
+    },
+    "repository": "shafire/SpectraMind-Q-ZChip-GGUF",
+    "revision": "e7fc62fb506fb1512d5bddb2b1f119627c154efb"
+  },
+  {
+    "files": {
+      "Muse-Q-ZChip-Glimmer-1.5-30B-IQ3_S.gguf": {
+        "bytes": 13613159616,
+        "sha256": "6414860e40c1098781f8bd5bf8d193b01aba77336280ee6699279327b9956385"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-IQ4_XS.gguf": {
+        "bytes": 16379449856,
+        "sha256": "bc8d63fa7cb6e86b4a3055389edc1715a21ae0ca1d02550e2d575145d8474b95"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q2_K.gguf": {
+        "bytes": 12039198688,
+        "sha256": "b97f234ddcb26df4d55b446e3e8d1f4898379d1c277b5615861c01811486b5c5"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q3_K_M.gguf": {
+        "bytes": 15149646816,
+        "sha256": "69f9aefb5c55a67ef049627b6a4d8adbe8a8ac7087df25a58a892643a69ad55c"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q4_K_M.gguf": {
+        "bytes": 18159596512,
+        "sha256": "19752c7553ed37d77a17317c1a9cad7b85481215415be1fb7cefe9c3a5f2daf8"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q5_K_M.gguf": {
+        "bytes": 20769174336,
+        "sha256": "c6abc3f5d4e55397126e7fd656a81510ba6922d0b52d548f5ee25ddfee695126"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q6_K.gguf": {
+        "bytes": 24087327456,
+        "sha256": "5ff82ec73861912de6d86cdecf5156c20918551305d2986ff6d5b06f2d596864"
+      },
+      "Muse-Q-ZChip-Glimmer-1.5-30B-Q8_0.gguf": {
+        "bytes": 30264820736,
+        "sha256": "e58ab282606dffb7f3ca85f0cccdf9e793c72bcf23d898c53f77777fd9ae8805"
+      }
+    },
+    "repository": "shafire/Muse-Q-ZChip-Glimmer-1.5-30B-GGUF",
+    "revision": "a647c545d933daa9700bdaed9a8e4bf3c00dc68b"
+  }
+]

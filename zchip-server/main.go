@@ -22,6 +22,8 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"zchip-code/modelauto"
 )
 
 func usage(out io.Writer) {
@@ -41,6 +43,10 @@ Usage:
   zchip-server certs [-config PATH] [-data-dir DIR]
                             List the certificates on disk and which
                             are currently valid.
+  zchip-server model FILE.gguf
+                            Protect or check a Fit 3 or Muse Q download.
+                            Prints JSON. Exit 3 if a restored copy needs
+                            deployment. The input always stays in place.
   zchip-server vault scan FILE WORDS
                             Read-only packed V14 scan. Exit 0 clean,
                             3 recoverable, 1 rejected or read error.
@@ -62,14 +68,46 @@ on Linux). The install directory itself is never written to.
 `, ServerVersion)
 }
 
-func main() {
-	args := os.Args[1:]
+func serveFlag(s string) bool {
+	return s == "-config" || s == "--config" || s == "-data-dir" || s == "--data-dir"
+}
+
+// Only a bare invocation or the documented service flags imply "serve".
+// Reject stray arguments before reading config, opening a log or listening.
+func serverCommand(args []string) (string, []string, error) {
 	cmd := "serve"
-	if len(args) > 0 && args[0][0] != '-' {
-		cmd = args[0]
-		args = args[1:]
+	if len(args) > 0 && !serveFlag(args[0]) {
+		cmd, args = args[0], args[1:]
+	}
+	if cmd == "serve" || cmd == "run" {
+		for i := 0; i < len(args); i += 2 {
+			if args[i] == "--help" || args[i] == "-h" {
+				return "help", nil, nil
+			}
+			if !serveFlag(args[i]) {
+				return "", nil, fmt.Errorf("unexpected argument %q for %s", args[i], cmd)
+			}
+			if i+1 == len(args) || args[i+1] == "" || args[i+1][0] == '-' {
+				return "", nil, fmt.Errorf("%s requires a path", args[i])
+			}
+		}
+	}
+	return cmd, args, nil
+}
+
+func main() {
+	cmd, args, err := serverCommand(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "zchip-server:", err)
+		usage(os.Stderr)
+		os.Exit(2)
 	}
 	switch cmd {
+	case "model":
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		result := modelauto.Run(ctx, args, os.Stdout, os.Stderr, true)
+		os.Exit(result.Code)
 	case "serve", "run":
 		os.Exit(cmdServe(args))
 	case "route":

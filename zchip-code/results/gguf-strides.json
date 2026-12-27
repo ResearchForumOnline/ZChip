@@ -1,0 +1,407 @@
+{
+  "projector": {
+    "bytes": 921704832,
+    "blocks": 14065,
+    "width": 110,
+    "groups": 1,
+    "pairs_within": 98905080,
+    "v1": {
+      "guaranteed_burst_blocks": 110,
+      "total_blocked": 892175,
+      "width_pairs": 13955,
+      "width_blocked": 13955,
+      "width_minus_one_blocked": 0,
+      "worst_to_two_widths": {
+        "distance": 110,
+        "blocked": 13955,
+        "possible": 13955
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 330,
+        "blocked": 13735,
+        "possible": 13735
+      },
+      "near_width": [
+        [
+          102,
+          0,
+          13963
+        ],
+        [
+          103,
+          0,
+          13962
+        ],
+        [
+          104,
+          0,
+          13961
+        ],
+        [
+          105,
+          0,
+          13960
+        ],
+        [
+          106,
+          0,
+          13959
+        ],
+        [
+          107,
+          0,
+          13958
+        ],
+        [
+          108,
+          0,
+          13957
+        ],
+        [
+          109,
+          0,
+          13956
+        ],
+        [
+          110,
+          13955,
+          13955
+        ]
+      ]
+    },
+    "rotation8": {
+      "guaranteed_burst_blocks": 102,
+      "total_blocked": 892175,
+      "width_pairs": 13955,
+      "width_blocked": 0,
+      "width_minus_one_blocked": 1948,
+      "worst_to_two_widths": {
+        "distance": 107,
+        "blocked": 2140,
+        "possible": 13958
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 2846,
+        "blocked": 1399,
+        "possible": 11219
+      },
+      "near_width": [
+        [
+          102,
+          1530,
+          13963
+        ],
+        [
+          103,
+          1442,
+          13962
+        ],
+        [
+          104,
+          1040,
+          13961
+        ],
+        [
+          105,
+          2100,
+          13960
+        ],
+        [
+          106,
+          1272,
+          13959
+        ],
+        [
+          107,
+          2140,
+          13958
+        ],
+        [
+          108,
+          1944,
+          13957
+        ],
+        [
+          109,
+          1948,
+          13956
+        ],
+        [
+          110,
+          0,
+          13955
+        ]
+      ]
+    }
+  },
+  "qwen35": {
+    "bytes": 5629109120,
+    "blocks": 85894,
+    "width": 112,
+    "groups": 6,
+    "pairs_within": 614771991,
+    "v1": {
+      "guaranteed_burst_blocks": 112,
+      "total_blocked": 5446522,
+      "width_pairs": 85222,
+      "width_blocked": 85222,
+      "width_minus_one_blocked": 0,
+      "worst_to_two_widths": {
+        "distance": 112,
+        "blocked": 85222,
+        "possible": 85222
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 336,
+        "blocked": 83878,
+        "possible": 83878
+      },
+      "near_width": [
+        [
+          104,
+          0,
+          85270
+        ],
+        [
+          105,
+          0,
+          85264
+        ],
+        [
+          106,
+          0,
+          85258
+        ],
+        [
+          107,
+          0,
+          85252
+        ],
+        [
+          108,
+          0,
+          85246
+        ],
+        [
+          109,
+          0,
+          85240
+        ],
+        [
+          110,
+          0,
+          85234
+        ],
+        [
+          111,
+          0,
+          85228
+        ],
+        [
+          112,
+          85222,
+          85222
+        ]
+      ]
+    },
+    "rotation8": {
+      "guaranteed_burst_blocks": 104,
+      "total_blocked": 5446522,
+      "width_pairs": 85222,
+      "width_blocked": 0,
+      "width_minus_one_blocked": 11872,
+      "worst_to_two_widths": {
+        "distance": 109,
+        "blocked": 13080,
+        "possible": 85240
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 2900,
+        "blocked": 8638,
+        "possible": 68494
+      },
+      "near_width": [
+        [
+          104,
+          9360,
+          85270
+        ],
+        [
+          105,
+          8820,
+          85264
+        ],
+        [
+          106,
+          6360,
+          85258
+        ],
+        [
+          107,
+          12840,
+          85252
+        ],
+        [
+          108,
+          7776,
+          85246
+        ],
+        [
+          109,
+          13080,
+          85240
+        ],
+        [
+          110,
+          11880,
+          85234
+        ],
+        [
+          111,
+          11872,
+          85228
+        ],
+        [
+          112,
+          0,
+          85222
+        ]
+      ]
+    }
+  },
+  "fit3": {
+    "bytes": 30130932032,
+    "blocks": 459762,
+    "width": 124,
+    "groups": 29,
+    "pairs_within": 3644271793,
+    "v1": {
+      "guaranteed_burst_blocks": 124,
+      "total_blocked": 29161486,
+      "width_pairs": 456166,
+      "width_blocked": 456166,
+      "width_minus_one_blocked": 0,
+      "worst_to_two_widths": {
+        "distance": 124,
+        "blocked": 456166,
+        "possible": 456166
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 372,
+        "blocked": 448974,
+        "possible": 448974
+      },
+      "near_width": [
+        [
+          116,
+          0,
+          456398
+        ],
+        [
+          117,
+          0,
+          456369
+        ],
+        [
+          118,
+          0,
+          456340
+        ],
+        [
+          119,
+          0,
+          456311
+        ],
+        [
+          120,
+          0,
+          456282
+        ],
+        [
+          121,
+          0,
+          456253
+        ],
+        [
+          122,
+          0,
+          456224
+        ],
+        [
+          123,
+          0,
+          456195
+        ],
+        [
+          124,
+          456166,
+          456166
+        ]
+      ]
+    },
+    "rotation8": {
+      "guaranteed_burst_blocks": 116,
+      "total_blocked": 29161486,
+      "width_pairs": 456166,
+      "width_blocked": 0,
+      "width_minus_one_blocked": 63709,
+      "worst_to_two_widths": {
+        "distance": 121,
+        "blocked": 70180,
+        "possible": 456253
+      },
+      "worst_above_two_to_32_widths": {
+        "distance": 3224,
+        "blocked": 49818,
+        "possible": 366266
+      },
+      "near_width": [
+        [
+          116,
+          50460,
+          456398
+        ],
+        [
+          117,
+          47502,
+          456369
+        ],
+        [
+          118,
+          34220,
+          456340
+        ],
+        [
+          119,
+          69020,
+          456311
+        ],
+        [
+          120,
+          41760,
+          456282
+        ],
+        [
+          121,
+          70180,
+          456253
+        ],
+        [
+          122,
+          63684,
+          456224
+        ],
+        [
+          123,
+          63709,
+          456195
+        ],
+        [
+          124,
+          0,
+          456166
+        ]
+      ]
+    }
+  }
+}

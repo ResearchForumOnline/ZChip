@@ -139,7 +139,7 @@ func runBenchmarks(health *Health) ([]BenchResult, error) {
 		Detail:    fmt.Sprintf("%d words checked read-only. SHA-256 computes a digest of the same bytes. These are different tasks.", words),
 	})
 
-	// --- Workload 2: pack5 dot from V14 words vs naive scalar dot ---
+	// Workload 2 decodes zchip-offset16 V14 words for the local dot product.
 	const n = 1_000_000
 	vals := make([]int8, n)
 	wvals := make([]int8, n)

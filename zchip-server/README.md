@@ -2,6 +2,8 @@
 
 Server checks configured V14 files on a schedule and exposes status, metrics and routing decisions on the local machine. It runs without a tray, browser or ZMath executable.
 
+**New in the source build.** Use [`zchip-server model FILE.gguf`](../zchip-code/GGUF.md) as a single offline step before deployment. It recognises 16 Fit 3 and Muse Q downloads and needs no configuration. An exit code of 3 means the input is damaged and a verified separate copy is available. Use the JSON `Output` field to locate the copy and review it before deployment. No server starts during this operation. The recurring V14 schedule is unchanged.
+
 ## Start a local service
 
 Extract [ZChip-Developer-Windows-x64.zip](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip). In PowerShell, open the extracted `ZChip-Developer` folder and run

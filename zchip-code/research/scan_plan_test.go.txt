@@ -1,0 +1,308 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"testing"
+	"time"
+)
+
+// Frozen pre-plan file readers. Both use the same low-level decoder as the
+// candidate. This text is a test overlay and is never linked into a release.
+func baselineScanPackedFile(path string, n int) (VaultCounters, error) {
+	size, err := packedSize(n)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	if !info.Mode().IsRegular() || info.Size() != int64(size) {
+		return VaultCounters{}, fmt.Errorf("expected a regular file with %d bytes for %d words", size, n)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	defer f.Close()
+	same := func(st os.FileInfo, e error) bool {
+		return e == nil && os.SameFile(info, st) && st.Size() == info.Size() && st.ModTime().Equal(info.ModTime())
+	}
+	if !same(f.Stat()) {
+		return VaultCounters{}, fmt.Errorf("file changed before scan")
+	}
+	const blockWords = 1 << 20
+	buf := make([]byte, min(size, blockWords*7/4))
+	var total Vault
+	for n > 0 {
+		words := min(n, blockWords)
+		bytes, _ := packedSize(words)
+		if _, err := io.ReadFull(f, buf[:bytes]); err != nil {
+			return VaultCounters{}, err
+		}
+		c, err := ScanPackedV14(buf[:bytes], words)
+		if err != nil {
+			return VaultCounters{}, err
+		}
+		total.add(c)
+		n -= words
+	}
+	if !same(f.Stat()) || !same(os.Lstat(path)) {
+		return VaultCounters{}, fmt.Errorf("file changed during scan")
+	}
+	c := total.Counters()
+	c.Files = 1
+	c.Bytes = int64(size)
+	return c, nil
+}
+
+func baselineScrubAgentWeights(path string) (VaultCounters, error) {
+	data, err := readMindFile(path)
+	if err != nil {
+		return VaultCounters{}, err
+	}
+	if len(data) < 12 || string(data[:8]) != agentMagic {
+		return VaultCounters{}, fmt.Errorf("%s: not a ZCMIND14 file", path)
+	}
+	hlen := int(binary.LittleEndian.Uint32(data[8:12]))
+	if hlen < 0 || hlen > len(data)-12 {
+		return VaultCounters{}, fmt.Errorf("%s: header overruns file", path)
+	}
+	var header mindHeader
+	if err := json.Unmarshal(data[12:12+hlen], &header); err != nil {
+		return VaultCounters{}, err
+	}
+	if header.Format != 1 {
+		return VaultCounters{}, fmt.Errorf("%s: unsupported format version %d", path, header.Format)
+	}
+	if err := validateMindHeader(header); err != nil {
+		return VaultCounters{}, fmt.Errorf("%s: %w", path, err)
+	}
+	body := data[12+hlen:]
+	var total VaultCounters
+	total.Files = 1
+	total.Bytes = int64(len(data))
+	off := 0
+	for _, t := range header.Tensors {
+		if t.Rows*4 > len(body)-off {
+			return total, fmt.Errorf("%s: body too short for scale table of %s", path, t.Name)
+		}
+		if !finiteScaleTable(body[off : off+t.Rows*4]) {
+			return total, fmt.Errorf("%s: non-finite scale in %s", path, t.Name)
+		}
+		off += t.Rows * 4
+		packedBytes := (t.Count*14 + 7) / 8
+		if packedBytes > len(body)-off {
+			return total, fmt.Errorf("%s: body too short for %s", path, t.Name)
+		}
+		// Keep partial counts consistent if a later tensor is truncated.
+		if err := checkPackedSize(body[off:off+packedBytes], t.Count); err != nil {
+			return total, err
+		}
+		split := &total.ByCodebook[CodebookV14]
+		scanPackedSpan(body[off:off+packedBytes], 0, t.Count, CodebookV14, split, nil)
+		total.Valid, total.Detected = split.Valid, split.Detected
+		total.Recovered, total.Rejected = split.Recovered, split.Rejected
+		off += packedBytes
+	}
+	if off != len(body) {
+		return total, fmt.Errorf("unexpected data after final tensor")
+	}
+	return total, nil
+}
+
+func TestFileEvidence(t *testing.T) {
+	const modelSHA = "dff41a443769826f5158cd3b20fd8e3b4a0b2ef673b521a5badb703f8ddda09e"
+	path := filepath.Join("..", "zchip-auto", "zchip-mind.v14")
+	input, err := os.ReadFile(path)
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(input)) != modelSHA {
+		t.Fatal("fixture", err)
+	}
+	offset := 12 + int(binary.LittleEndian.Uint32(input[8:12]))
+	var header mindHeader
+	if err = json.Unmarshal(input[12:offset], &header); err != nil {
+		t.Fatal(err)
+	}
+	var raw []byte
+	count := 0
+	for _, tensor := range header.Tensors {
+		if tensor.Count%4 != 0 {
+			t.Fatal("unaligned source")
+		}
+		offset += tensor.Rows * 4
+		next := offset + tensor.Count/4*7
+		raw = append(raw, input[offset:next]...)
+		count += tensor.Count
+		offset = next
+	}
+	if offset != len(input) {
+		t.Fatal("trailer")
+	}
+	for _, kind := range []string{"PackedClean", "PackedFaults", "BundledMind", "SingleBlock", "PackedLarge"} {
+		t.Run(kind, func(t *testing.T) {
+			file := path
+			n := count
+			fixture := input
+			if kind != "BundledMind" {
+				file = filepath.Join(t.TempDir(), "weights.raw")
+				fixture = bytes.Clone(raw)
+				if kind == "PackedLarge" {
+					n *= 4
+					fixture = bytes.Repeat(raw, 4)
+				}
+				if kind == "SingleBlock" {
+					n = 1 << 20
+					fixture = fixture[:n/4*7]
+				}
+			}
+			split := CodebookCounters{Valid: int64(n)}
+			if kind == "PackedFaults" {
+				for i, j := 0, 0; i < n; i, j = i+1009, j+1 {
+					flips := 1 + j%3
+					for b := 0; b < flips; b++ {
+						pos := 14*i + (j+5*b)%14
+						fixture[pos/8] ^= 1 << (pos % 8)
+					}
+					split.Valid--
+					split.Detected++
+					if flips == 3 {
+						split.Rejected++
+					} else {
+						split.Recovered++
+					}
+				}
+			}
+			want := VaultCounters{Valid: split.Valid, Detected: split.Detected, Recovered: split.Recovered, Rejected: split.Rejected, Files: 1, Bytes: int64(len(fixture))}
+			want.ByCodebook[0] = split
+			if kind != "BundledMind" {
+				if err := os.WriteFile(file, fixture, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := sha256.Sum256(fixture)
+			if localFileScans.workers != 0 {
+				t.Fatal("launch each fixture separately for a fresh decision")
+			}
+			run := func(current bool) (c VaultCounters, e error) {
+				if kind == "BundledMind" {
+					if current {
+						return ScrubAgentWeights(file)
+					}
+					return baselineScrubAgentWeights(file)
+				}
+				if current {
+					return ScanPackedFile(file, n)
+				}
+				return baselineScanPackedFile(file, n)
+			}
+			const pairs = 16
+			type trial struct {
+				First               string
+				Previous, Automatic int64
+				Workers             int
+			}
+			meter := func(index int, fresh bool) trial {
+				first := index % 2
+				labels := [2]string{"previous", "automatic"}
+				var dt [2]int64
+				if fresh {
+					localFileScans.workers = 0 // Test-only fresh process decision, no calls in flight.
+				}
+				for arm := 0; arm < 2; arm++ {
+					method := first ^ arm
+					start := startMeasurement()
+					got, err := run(method == 1)
+					dt[method] = start.elapsed().Nanoseconds()
+					if err != nil || got != want || dt[method] <= 0 {
+						t.Fatalf("%s pair %d got %+v want %+v err %v", kind, index, got, want, err)
+					}
+				}
+				return trial{labels[first], dt[0], dt[1], localFileScans.workers}
+			}
+			runtime.GC()
+			started := time.Now().UTC()
+			initial := meter(1, false)
+			var steady, fresh []trial
+			for i := 0; i < pairs; i++ {
+				steady = append(steady, meter(i, false))
+			}
+			for i := 0; i < pairs; i++ {
+				fresh = append(fresh, meter(i, true))
+			}
+			finished := time.Now().UTC()
+			after, err := os.ReadFile(file)
+			if err != nil || sha256.Sum256(after) != before {
+				t.Fatal("file changed", err)
+			}
+			payload, _ := json.Marshal(map[string]any{
+				"case": kind, "host": runtime.GOOS + "/" + runtime.GOARCH, "go": runtime.Version(), "logical_cpus": runtime.NumCPU(), "gomaxprocs": runtime.GOMAXPROCS(0),
+				"started": started, "finished": finished, "source_sha256": modelSHA, "file_sha256": fmt.Sprintf("%x", before),
+				"all_counters_exact": true, "verified_each": want, "input_unchanged": true, "words": n,
+				"units": "ns", "initial": initial, "steady": steady, "fresh_plan": fresh,
+			})
+			t.Log("FILE_EVIDENCE", string(payload))
+		})
+	}
+}
+
+func TestProbeCost(t *testing.T) {
+	path := os.Getenv("PACKED_TEST_DATA")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := data[:scanProbeWords/4*7]
+	var results [][]int64
+	limit := min(maxScanWorkers, runtime.GOMAXPROCS(0))
+	if limit < 2 {
+		t.Log("PROBE_COST []")
+		return
+	}
+	for i := 0; i < 32; i++ {
+		var dt []int64
+		k, c := chooseScanWorkers(limit, func(k int) (VaultCounters, time.Duration) {
+			start := startMeasurement()
+			got := scanUniformChunks(sample, scanProbeWords, k)
+			d := start.elapsed()
+			dt = append(dt, d.Nanoseconds())
+			return got, d
+		})
+		if c.Valid != scanProbeWords {
+			t.Fatal(c)
+		}
+		results = append(results, append([]int64{int64(k)}, dt...))
+	}
+	out, _ := json.Marshal(results)
+	t.Log("PROBE_COST", string(out))
+}
+
+func TestNewProcessFile(t *testing.T) {
+	path := os.Getenv("PACKED_TEST_DATA")
+	n, err := strconv.Atoi(os.Getenv("PACKED_TEST_WORDS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := VaultCounters{Valid: int64(n), Files: 1, Bytes: int64(n / 4 * 7)}
+	want.ByCodebook[0].Valid = int64(n)
+	var c VaultCounters
+	start := startMeasurement()
+	if os.Getenv("PACKED_TEST_ARM") == "previous" {
+		c, err = baselineScanPackedFile(path, n)
+	} else {
+		c, err = ScanPackedFile(path, n)
+	}
+	d := start.elapsed().Nanoseconds()
+	if c != want || err != nil {
+		t.Fatalf("new process scan: %+v, %v", c, err)
+	}
+	t.Logf("CHILD %d %d", d, localFileScans.workers)
+}

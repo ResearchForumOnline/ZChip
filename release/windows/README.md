@@ -21,7 +21,11 @@ in an edition directory skips this branding step.
 The four PNG files are unchanged copies of the Store icon kit's
 `Square44x44Logo.targetsize-*_altform-unplated.png` at 24, 32, 48 and
 256 pixels. The file and product versions come from each edition's
-`AppVersion` or `ServerVersion` constant.
+`AppVersion` or `ServerVersion` constant. A `-dev` suffix is retained in the
+display strings and sets the Windows prerelease flag. The numeric version
+uses just the three components. The build stages target-specific source and
+embedded files from the selected edition and its local dependencies. Keep
+the sibling `zchip-code` directory available when building Auto or Server.
 
 For byte-for-byte checks, use the same source revision, Go toolchain and
 target options for both builds. Compare the printed hashes before signing.

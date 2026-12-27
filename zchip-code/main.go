@@ -17,7 +17,7 @@ import (
 )
 
 // AppVersion is the release version.
-const AppVersion = "0.2.0"
+const AppVersion = "0.2.1-dev"
 
 func usage(out io.Writer) {
 	fmt.Fprintf(out, `ZChip Code %s (coding edition)
@@ -30,6 +30,9 @@ Engine (passed through to the zmath executable):
   zchip-code mcp                       zmath mcp (local MCP server)
   zchip-code q FILE.zq                 simulate a ZMath circuit
   zchip-code zmath [ARG ...]           raw passthrough to zmath
+
+Local GGUF protection (no account or engine required):
+  zchip-code gguf --help               protect, check or repair a model
 
 Local quantum research (no account or engine required):
   zchip-code sweep --dir PATH          audit a complete P7 simulation log
@@ -62,6 +65,12 @@ func main() {
 	args := os.Args[1:]
 	if len(args) == 0 {
 		usage(os.Stdout)
+		return
+	}
+	if args[0] == "gguf" {
+		if err := runGGUF(args[1:], os.Stdout); err != nil {
+			fatal(err)
+		}
 		return
 	}
 	if args[0] == "sweep" {

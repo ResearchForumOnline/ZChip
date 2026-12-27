@@ -2,6 +2,11 @@
 
 Code runs ZMath programs and includes local tools for phase readout and simulation-log checks. No account is required for these tasks.
 
+A [source build](GGUF.md) also supports offline GGUF recovery. Run
+`zchip-code gguf --help` to check your version. The published 0.2.0
+developer binary predates that command. For signed words, see
+[V14 conventions and conversion](../zmath/SIGNED.md).
+
 ## Run the examples on Windows
 
 Extract the complete [ZChip-Developer-Windows-x64.zip](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.0/ZChip-Developer-Windows-x64.zip). Open `Open-ZChip-Code.cmd` in the `ZChip-Developer` folder or run these commands there in PowerShell.

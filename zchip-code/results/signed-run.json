@@ -1,0 +1,11 @@
+{
+  "model_sha256": "dff41a443769826f5158cd3b20fd8e3b4a0b2ef673b521a5badb703f8ddda09e",
+  "tensors": 77,
+  "words": 5623808,
+  "rows": 17330,
+  "converted_row_mismatches": 0,
+  "unconverted_row_mismatches": 17285,
+  "score_stream_sha256": "e3bfd2d4848cba48b7978a96e4d487c5cd4b120101950283f9edefac1e735537",
+  "engine": "ZMath Code 0.1.8 windows/amd64",
+  "libraries": 2
+}
