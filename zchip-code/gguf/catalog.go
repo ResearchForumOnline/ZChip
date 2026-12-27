@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -34,6 +35,39 @@ var releases = map[string]release{
 	"SpectraMind-Q-ZChip-Fit3-UD-Q4_K_M.gguf":  {35440298624, "a9413ab7d3b6cefa11237c5bc9a1222ae7c3876b9bb4858c66c76d9382f25c5c"},
 	"SpectraMind-Q-ZChip-Fit3-UD-Q5_K_M.gguf":  {42633878656, "30bbc4a4d316cc5d2036a5da4bbe687e2f188c2675ccc92904c66291b7098e6f"},
 	"SpectraMind-Q-ZChip-Fit3-UD-Q6_K.gguf":    {51203181184, "1db138398dec909db8f7df3a8baac2af1e965f0e29d85d1371dd4ecca8dc26e7"},
+}
+
+// ModelNames lists only the exact release names known to this build.
+func ModelNames() []string {
+	names := make([]string, 0, len(releases))
+	for name := range releases {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// KnownModel returns the pinned release length and SHA-256. A filename
+// selects a reference. Only a full check can verify the actual contents.
+func KnownModel(path string) (int64, string, bool) {
+	r, ok := known(path)
+	return r.bytes, r.hash, ok
+}
+
+// CanStage checks the space for a private record or full output while
+// retaining a reserve for other applications. The writer checks again.
+func CanStage(path string, n int64, record bool, reserve int64) error {
+	l, err := plan(n)
+	if err != nil {
+		return err
+	}
+	if reserve < 0 || reserve > maxBytes {
+		return errors.New("invalid space reserve")
+	}
+	if record {
+		n = l.bytes()
+	}
+	return spaceFor(path, n+reserve, available)
 }
 
 func known(path string) (release, bool) {

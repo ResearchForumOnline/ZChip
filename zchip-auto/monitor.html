@@ -169,6 +169,17 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
   #topics {grid-template-columns:repeat(2,minmax(0,1fr))}
   .hero>div {max-width:65%}
 }
+#model-recovery {border-color:#354364;background:linear-gradient(134deg,#142440 0,#101029 72%)}
+#model-recovery .badge {display:inline-block;vertical-align:middle}
+#fileRows>div {border-top:1px solid #364060;margin-top:14px;padding-top:12px}
+#fileRows strong {font-size:14px}
+#fileRows small {margin-left:auto}
+#fileRows p,#fileHelp p {margin:4px 0;font-size:14px}
+#fileRows code {display:block;color:var(--green);margin-top:5px;user-select:all}
+#fileProgress {margin-top:16px;background:#0b132a;padding:13px 15px;border-radius:12px}
+#fileProgress progress {display:block;accent-color:var(--green);width:100%;height:11px;margin-top:8px}
+#fileHelp {margin-top:10px}
+#model-recovery summary {padding:6px 0}
 </style>
 </head>
 <body>
@@ -194,6 +205,28 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
       </div>
       <button type="button" class="switch" id="powerSwitch" role="switch" aria-checked="false" aria-label="ZChip" disabled></button>
     </section>
+    <section class="panel" id="model-recovery" aria-labelledby="fileTitle">
+      <div class="heading">
+        <div>
+          <h2 id="fileTitle">Model recovery <span class="badge" id="fileBadge">Waiting</span></h2>
+          <p id="fileSummary" role="status">Looking for supported model files.</p>
+        </div>
+        <button type="button" id="models" disabled>Check models</button>
+      </div>
+      <div id="fileProgress" hidden>
+        <div class="row"><strong id="fileActive"></strong><small id="fileBytes"></small></div>
+        <progress id="fileBar" max="100" value="0" aria-label="Current pass"></progress>
+      </div>
+      <p class="attention" id="fileWarning" hidden></p>
+      <div id="fileRows"></div>
+      <details id="fileHelp">
+        <summary>What does Auto protect?</summary>
+        <p>On Windows, Auto looks for supported Fit 3 and Muse Q downloads in Downloads and TalkToAi Code, plus two known Qwen3.5 files in Ollama. Fit 3 is the fine-tuned SpectraMind-Q model. The built-in ZChip Mind assistant has its own check below.</p>
+        <p>After a minute without input, Auto verifies the complete file and prepares a small private .zcr record. It checks changes and repeats full checks weekly. Check models requests a full pass now. Off stops background work.</p>
+        <p>A repair creates a separate verified .recovered.gguf beside the model, or in ZChip Recovery beside Ollama’s blobs folder. Originals stay intact. Keep an independent backup. Some damage needs a new download.</p>
+        <p>For other locations, drop a supported GGUF onto the Windows executable or run <code>zchip-auto model FILE.gguf</code>. Repeat to check it. Keep the original filename.</p>
+      </details>
+    </section>
     <section class="panel integrity">
       <div class="heading">
         <div>
@@ -211,11 +244,7 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
         <div><dt>Rejected</dt><dd id="rejected">—</dd></div>
       </dl>
       <p id="scope" class="fine">Session totals include repeated checks of the same words.</p>
-      <details class="fine">
-        <summary>Protect a Fit 3 or Muse Q download</summary>
-        <p>On Windows, drop one original GGUF download onto the ZChip Auto executable. On Linux, run <code>zchip-auto model FILE.gguf</code>. Keep its original filename.</p>
-        <p>The first pass verifies the entire download and saves a private .zcr file alongside it. Repeat the action to check it. If recovery is possible, ZChip writes a separate verified copy. These files are checked only when you choose them.</p>
-      </details>
+      <p class="fine">These counters cover ZChip Mind. Downloaded model checks appear separately above.</p>
       <p id="integrityWarning" class="attention" role="status" hidden></p>
       <div class="weights">
         <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true">
@@ -329,6 +358,45 @@ const names = new Map([
 ]);
 const job = key => names.get(key) || String(key || "Workload").replace(/[-_]+/g," ");
 
+function showDownloads(s) {
+  const m=s.model_recovery || {}, rows=list(m.items);
+  const protectedFiles=rows.filter(r=>r.state==="healthy"||r.state==="protected").length;
+  const restored=rows.filter(r=>r.state==="repaired").length;
+  const needs=rows.filter(r=>!["healthy","protected","repaired","idle","settling","busy"].includes(r.state)).length;
+  const label={protect:"Preparing recovery",check:"Verifying",repair:"Rebuilding",readback:"Verifying repaired copy","verify-recovery":"Checking recovery data"};
+  const units=n=>!n ? "0 B" : n>=1e9 ? (n/1e9).toFixed(2)+" GB" : n>=1e6 ? (n/1e6).toFixed(1)+" MB" : count(n)+" B";
+  const unavailable=["manual","isolated"].includes(m.state);
+  let badge="Automatic", detail="Waiting for the first check.";
+  if(s.off){badge="Off";detail="Background checks are off. Previous results stay visible.";}
+  else if(unavailable){badge="On demand";detail=m.state==="manual"?"Use the model command to protect a supported file.":"This private or custom profile does not search your model folders.";}
+  else if(m.active){badge=m.state==="paused"?"Paused":"Checking";detail=m.state==="paused"?"Work resumes when the PC is idle, on AC power and under lighter load.":m.name||"Looking for known downloads.";}
+  else if(rows.length){
+    badge=needs?"Review":restored?"Copy ready":protectedFiles===rows.length?"Protected":"Waiting";
+    detail=protectedFiles+" of "+rows.length+" verified";
+    if(restored) detail+=" · "+restored+" repaired";
+    if(needs) detail+=" · "+needs+" to review";
+    if(rows.some(r=>r.state==="idle")) detail+=" · resumes when idle";
+  } else if(m.state==="ready"){badge=m.incomplete?"Review":"Watching";detail=m.incomplete?"Some locations could not be checked.":"No supported models found yet. Auto will check again.";}
+  set("fileSummary",detail);set("fileBadge",badge);
+  $("fileBadge").className="badge "+(s.off?"":needs||m.incomplete?"attention":restored||protectedFiles?"good":"");
+  $("models").hidden=unavailable;
+  $("fileProgress").hidden=!m.active||!m.total||s.off;
+  if(m.active && m.total){
+    set("fileActive",label[m.phase]||"Checking");
+    set("fileBytes",units(m.done)+" / "+units(m.total));
+    $("fileBar").value=Math.min(100,Math.max(0,m.done/m.total*100));
+  }
+  note("fileWarning",m.incomplete?"Some locations or local check history are unavailable.":"");
+  update("fileRows",rows,root=>{
+    for(const r of rows){
+      const item=add(root,"div"),title=add(item,"div",null,"row");
+      add(title,"strong",r.name);add(title,"small",stamp(r.checked)||units(r.size));
+      add(item,"p",r.detail,["repaired","healthy","protected"].includes(r.state)?"good":["idle","busy","settling"].includes(r.state)?"":"attention");
+      if(r.record_bytes)add(item,"small",units(r.size)+" model · "+units(r.record_bytes)+" recovery data"+(r.damaged_blocks?" · "+count(r.damaged_blocks)+" damaged blocks":""));
+      if(r.output)add(item,"code",r.output);
+    }
+  });
+}
 function showIntegrity(s) {
   const v = s.vault || {}, a = s.agent || {}, when = stamp(s.health_checked_at);
   set("checkedAt", s.check_running ? "Checking local files…" : when ? "Last check · " + when : "No completed check recorded yet.");
@@ -475,6 +543,8 @@ function controls() {
   const s = state || {};
   const locked = !online || !!pending;
   $("powerSwitch").disabled = locked;
+  $("models").disabled=locked || !!s.off || !!s.bench_running || !!(s.model_recovery && s.model_recovery.active);
+  set("models",pending==="models" || (s.model_recovery && s.model_recovery.active)?"Checking…":"Check models");
   guideControls();
   $("check").disabled = $("bench").disabled = locked || !!s.off || !!s.check_running || !!s.bench_running;
   set("check",s.check_running || pending === "check" ? "Checking…" : "Check now");
@@ -487,6 +557,7 @@ function render(s) {
     set("source","");
     for(const t of topics)t.classList.remove("active");
   }
+  showDownloads(s);
   showIntegrity(s);
   showResults(s);
   showResearch(s);
@@ -495,7 +566,7 @@ function render(s) {
   note("certWarning",s.cert_warning);
   const pause = s.background_pause;
   set("powerState", s.off ? "off" : "on");
-  let detail = "Background checks are enabled for the local assistant.";
+  let detail = "Local checks are on. Originals stay on this PC.";
   if (s.off) detail = "Routing and new checks are off. The vault remains readable.";
   else if (pause === "on battery") detail = "Background checks are paused until you plug in." + (s.battery_pct >= 0 ? " Battery " + count(s.battery_pct) + "%." : "");
   else if (pause === "system under load") detail = "Background checks will resume when system load falls." + (s.load_pct >= 0 ? " Current load " + count(s.load_pct) + "%." : "");
@@ -563,6 +634,7 @@ async function change(action) {
   }
 }
 $("powerSwitch").addEventListener("click",() => change(state.off ? "on" : "off"));
+$("models").addEventListener("click",() => change("models"));
 $("check").addEventListener("click",() => change("check"));
 $("bench").addEventListener("click",() => change("bench"));
 // Pause only the tab's status reads. The local service and any running

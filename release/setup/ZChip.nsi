@@ -9,12 +9,12 @@ CRCCheck force
 
 Name "ZChip Auto"
 OutFile "${OUTPUT}"
-BrandingText "ZChip Auto  0.2.1   •   TalkToAI"
-VIProductVersion "0.2.1.0"
+BrandingText "ZChip Auto  0.3.0   •   TalkToAI"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ZChip Auto"
 VIAddVersionKey /LANG=1033 "FileDescription" "ZChip Auto per-user setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.2.1"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.2.1"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.3.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Shafaet Brady Hussain"
 VIAddVersionKey /LANG=1033 "CompanyName" "TalkToAI"
 !define MUI_ICON "${ICON}"
@@ -35,7 +35,7 @@ VIAddVersionKey /LANG=1033 "CompanyName" "TalkToAI"
 !endif
 InstallDir "${HOME}"
 !define MUI_WELCOMEPAGE_TITLE "Install ZChip Auto"
-!define MUI_WELCOMEPAGE_TEXT "ZChip Auto checks and repairs its own AI weights on this PC.$\r$\n$\r$\nInstall once for this Windows account. Setup opens the monitor and enables startup at sign-in unless an entry already exists. No administrator access or downloads are needed.$\r$\n$\r$\nUse the monitor to pause or resume checks. To exit, choose Quit from the tray icon. Uninstall in Windows Settings whenever you like.$\r$\n$\r$\nFree for noncommercial use. Commercial terms apply."
+!define MUI_WELCOMEPAGE_TEXT "ZChip Auto protects its own AI weights and checks supported local models while your PC is idle. Recovery creates a verified copy and keeps your model untouched.$\r$\n$\r$\nInstall once for this Windows account. Setup opens the monitor and enables startup at sign-in unless an entry already exists. No administrator access or downloads are needed.$\r$\n$\r$\nUse the monitor to pause or resume checks. To exit, choose Quit from the tray icon. Uninstall in Windows Settings whenever you like.$\r$\n$\r$\nFree for noncommercial use. Commercial terms apply."
 !define MUI_WELCOMEPAGE_BUTTON "Install"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -43,11 +43,11 @@ InstallDir "${HOME}"
 !define MUI_FINISHPAGE_TEXT "Choose Finish to open the local monitor. You can open it again from the desktop, the Start menu or the ZChip tray icon.$\r$\n$\r$\nClosing the monitor leaves the app in the tray. The power switch remembers your choice."
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNWELCOMEPAGE_TITLE "Remove ZChip Auto?"
-!define MUI_UNWELCOMEPAGE_TEXT "First, choose Quit from the ZChip tray icon.$\r$\n$\r$\nUninstall removes the app, its shortcuts and its sign-in entry. Your local data, files and repair backups remain in your ZChip data folder."
+!define MUI_UNWELCOMEPAGE_TEXT "First, choose Quit from the ZChip tray icon.$\r$\n$\r$\nUninstall removes the app, its shortcuts and its sign-in entry. Your data, recovery records, model copies and backups stay on disk."
 !insertmacro MUI_UNPAGE_WELCOME
 !insertmacro MUI_UNPAGE_INSTFILES
 !define MUI_UNFINISHPAGE_TITLE "ZChip Auto removed"
-!define MUI_UNFINISHPAGE_TEXT "Your local data and repair backups have been kept in %LOCALAPPDATA%\ZChip."
+!define MUI_UNFINISHPAGE_TEXT "Local data and backups have been kept. Model files, recovery records and recovered copies stay in their original folders."
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 
@@ -218,14 +218,14 @@ Section "ZChip Auto"
  ClearErrors
  WriteRegStr HKCU "${REGKEY}" "SetupOwner" "TalkToAI.ZChipAuto"
  WriteRegStr HKCU "${REGKEY}" "DisplayName" "ZChip Auto"
- WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.2.1"
+ WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.0"
  WriteRegStr HKCU "${REGKEY}" "Publisher" "TalkToAI"
  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${APP}"
  WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
  WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
- WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 17800
+ WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 18600
  IfErrors write_failed
  ${If} $0 == "new"
    ; Keep all existing values, including empty strings and non-string data.

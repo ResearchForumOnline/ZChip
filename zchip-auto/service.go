@@ -84,6 +84,7 @@ type Service struct {
 	certs  *CertStore
 	router *Router
 	vault  *Vault
+	models *modelWatch
 
 	agentPath   string
 	agentStatus AgentStatus
@@ -175,6 +176,7 @@ func NewService(cfg Config) (*Service, error) {
 		}
 		s.vault.add(agentCounts(s.agentStatus))
 	}
+	s.initRecovery()
 	return s, nil
 }
 
@@ -192,6 +194,11 @@ func (s *Service) SetOff(off bool) error {
 		log.Printf("zchip: writing off switch: %v", err)
 		return err
 	}
+	if off {
+		s.models.stop()
+	} else {
+		s.models.request(false)
+	}
 	return nil
 }
 
@@ -203,6 +210,7 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	lastScrub := time.Now()
+	wasOff := s.IsOff()
 	for {
 		select {
 		case <-ctx.Done():
@@ -210,7 +218,14 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 		case <-tick.C:
 			p := readPower()
 			load := sampler.Pct()
-			reason := backgroundPause(s.IsOff(), p, load)
+			off := s.IsOff()
+			if off {
+				s.models.stop()
+			} else if wasOff {
+				s.models.request(false)
+			}
+			wasOff = off
+			reason := backgroundPause(off, p, load)
 			s.mu.Lock()
 			s.power, s.loadPct = p, load
 			s.mu.Unlock()
@@ -285,6 +300,8 @@ func (s *Service) runOn(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go s.backgroundLoop(ctx)
+	modelsDone := make(chan struct{})
+	go func() { defer close(modelsDone); s.models.run(ctx, s.IsOff) }()
 
 	if s.openMonitor {
 		openStatusPage("http://" + s.cfg.StatusAddr + "/")
@@ -303,5 +320,8 @@ func (s *Service) runOn(ctx context.Context, ln net.Listener) error {
 	<-ctx.Done()
 	shutdownCtx, c := context.WithTimeout(context.Background(), 3*time.Second)
 	defer c()
-	return srv.Shutdown(shutdownCtx)
+	err := srv.Shutdown(shutdownCtx)
+	// Wait for a cancelled stage to close and remove its partial file.
+	<-modelsDone
+	return err
 }

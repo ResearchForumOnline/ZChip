@@ -23,6 +23,7 @@ import (
 // StatusSnapshot is the JSON form of everything the page shows.
 type StatusSnapshot struct {
 	Health
+	Models           modelReport   `json:"model_recovery"`
 	CertificatesList []Certificate `json:"certificates_list"`
 	Version          string        `json:"version"`
 	ManagedMind      bool          `json:"managed_mind"`
@@ -66,6 +67,7 @@ func (s *Service) snapshot() StatusSnapshot {
 	}
 	return StatusSnapshot{Health: health, CertificatesList: valid,
 		Version:          AppVersion,
+		Models:           s.models.snapshot(),
 		ManagedMind:      managed,
 		Off:              off,
 		SwitchWarning:    warning,
@@ -119,7 +121,7 @@ func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(s.snapshot())
 			return
 		}
-	case "/api/on", "/api/off", "/api/bench", "/api/check", "/api/ask", "/api/route":
+	case "/api/on", "/api/off", "/api/bench", "/api/check", "/api/models", "/api/ask", "/api/route":
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -166,6 +168,14 @@ func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(answer)
+			return
+		}
+		if r.URL.Path == "/api/models" {
+			if s.IsOff() || !s.models.request(true) {
+				http.Error(w, "Model checks are paused, unavailable or already running.", http.StatusConflict)
+				return
+			}
+			w.WriteHeader(http.StatusAccepted)
 			return
 		}
 		if r.URL.Path == "/api/bench" || r.URL.Path == "/api/check" {
