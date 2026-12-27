@@ -12,6 +12,10 @@ setup again to update, or remove **ZChip Auto** in Windows Settings under
 Setup checks file hashes before replacing managed files. Uninstall keeps
 changed files, unrelated files and all data under `%LOCALAPPDATA%\ZChip`.
 
+The default Windows profile also checks supported models while idle.
+It keeps private .zcr recovery records and verified copies outside the
+application directory. Uninstall leaves them with your model files.
+
 ## Build
 
 Use PowerShell on Windows, NSIS 3.13 and the branded Auto executable from

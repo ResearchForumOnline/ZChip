@@ -2,7 +2,16 @@
 
 A missing piece of a large model can otherwise mean downloading the entire file again. ZChip can reconstruct some patterns of damage offline if it had a good copy to start with. The recovery record holds a small amount of parity data and a checksum for each block. Keep it **private**, like the model.
 
-This is a source feature. The existing Store app and 0.2.1 Auto download predate it.
+## Automatic recovery in Windows Auto 0.3.0
+
+Launch Auto once. No account, model selection or folder setup is needed. The default Windows profile checks for the 16 published Fit 3 and Muse Q filenames in Downloads and the supported TalkToAi Code model folders. It also recognises two Qwen3.5 blobs in Ollama, the 9B model and its vision projector. An exact name selects a reference. Every initial record requires a matching whole-file SHA-256.
+
+- **Schedule.** Auto looks for changes every five minutes. It waits for a minute without input, a stable file, AC power and lighter CPU use. Unchanged files normally get a full check every seven days. A same-size change with a preserved timestamp can wait until then. Use **Check models** to request a full pass now. **Off** cancels work.
+- **Storage.** A private `.zcr` record is kept beside each supported GGUF. The records and copies for Ollama are stored in `ZChip Recovery` beside the blobs directory. Auto checks for space for the proposed write plus 5 GiB. It postpones work when Windows logged a disk retry on that physical disk within 24 hours or safe access cannot be verified. Network paths, reparse points and hard-linked files are excluded.
+- **Recovery.** If later damage is repairable, Auto writes a separate `.recovered.gguf` file, reads the staged copy back and verifies the complete SHA-256 before publishing it. The monitor gives the path. The input and any existing output remain untouched. No running application is redirected. If two faults share a parity lane, or the original is already damaged before protection, use an independent backup or download a fresh copy.
+- **Other profiles.** Custom assistant or data folders and portable-mode configurations disable automatic model discovery. On Linux or for an individual GGUF elsewhere, use the model command below. Server and Code commands here refer to the source build.
+
+[See the Windows recovery test](results/auto-030.md) and [the controlled timing comparison](results/gguf-overlap.md).
 
 **[Try a repair without installing anything](https://researchforumonline.github.io/ZChip/recovery.html)**. The browser uses one generated 32 MiB tensor. The [Go command-line receipt](results/browser-fixture.json) records the expected model, record and damaged-file digests. To repeat the comparison, run `node research/browser_replay.cjs` with Node 22+ from `zchip-code`. The [Python driver](research/browser_fixture.py) regenerates the command-line evidence.
 
@@ -13,7 +22,7 @@ This is a source feature. The existing Store app and 0.2.1 Auto download predate
 3. On the first pass, ZChip recognises the name and checks every byte against the published SHA-256. A file with the right name and the wrong content fails. A successful first pass writes `FILE.gguf.zcr` beside it.
 4. Repeat the action whenever you want to verify the model. If damage is recoverable, look for `FILE.gguf.recovered.gguf`. The original stays untouched. Point the application at the verified replacement after you review it.
 
-The [catalogue](gguf/catalog.go) contains 16 specific release hashes. An offline test compares each entry with [two pinned public snapshots](gguf/testdata/releases.json) from [Fit 3](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF/tree/e7fc62fb506fb1512d5bddb2b1f119627c154efb) and [Muse](https://huggingface.co/shafire/Muse-Q-ZChip-Glimmer-1.5-30B-GGUF/tree/a647c545d933daa9700bdaed9a8e4bf3c00dc68b). A renamed file, new revision or another model needs an explicit trusted hash with Code. No account, network access, folder indexing or system setting changes are involved. The background checks in Auto still cover its own local assistant. They do not periodically rescan your downloads.
+The [catalogue](gguf/catalog.go) contains 16 specific release hashes. An offline test compares each entry with [two pinned public snapshots](gguf/testdata/releases.json) from [Fit 3](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF/tree/e7fc62fb506fb1512d5bddb2b1f119627c154efb) and [Muse](https://huggingface.co/shafire/Muse-Q-ZChip-Glimmer-1.5-30B-GGUF/tree/a647c545d933daa9700bdaed9a8e4bf3c00dc68b). A renamed file, new revision or another model needs an explicit trusted hash with Code. No account, network access, folder indexing or system setting changes are involved. Windows Auto also checks its own local assistant independently.
 
 **Server contract.** Standard output carries a JSON report on a completed scan. Exit 0 means protected or healthy. Exit 3 means a verified copy is available and the input still has damage. Exit 1 indicates failure or an unrecoverable pattern. Exit 2 indicates incorrect argument count. Check the exit code and `Status` before consuming `Output`. A file error can leave stdout empty. No running process is redirected.
 

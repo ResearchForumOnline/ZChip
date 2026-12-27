@@ -1,24 +1,26 @@
 # ZChip
 
-**ZChip Auto checks all 5,623,808 weights in its local model, ZChip Mind,
-and can restore the managed file from a verified copy inside the app.**
+**ZChip Auto can recover a damaged AI download without downloading it again.**
+Windows Auto prepares recovery data for supported models while the PC is idle.
+It saves a verified copy and keeps your original intact. It also checks all
+5,623,808 weights in its built-in guide, ZChip Mind.
 The monitor, guide and CPU benchmarks work offline without an account.
 
-[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Auto-Setup-x64.exe) ·
-[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/zchip-auto-windows-amd64.exe) ·
-[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/zchip-auto-linux-amd64) ·
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.0/ZChip-Auto-Setup-x64.exe) ·
+[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.0/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.0/zchip-auto-linux-amd64) ·
 [Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 
-[Release notes](release/notes/v0.2.1.md) ·
-[SHA-256 checksums](release/manifests/v0.2.1-sha256.txt) ·
+[Release notes](release/notes/v0.3.0.md) ·
+[SHA-256 checksums](release/manifests/v0.3.0-sha256.txt) ·
 [Website](https://researchforumonline.github.io/ZChip/) ·
 [Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
 [Monitor screenshot](docs/monitor.png) ·
 [Watch the film](https://www.youtube.com/watch?v=8Olt3gI9McQ)
 
-Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server remain at 0.2.0.
+Auto 0.3.0 adds the **Model recovery** panel. Code, Server and the Windows developer bundle keep their previous downloads.
 
-### New on the source branch
+### Recovery and research
 
 **[Faster GGUF verification](zchip-code/results/gguf-overlap.md)**. Checking every byte of a 5.63 GB Qwen3.5 9B file took a median 21.54 seconds, down from 37.78 seconds on one Windows PC. All eight full-file hashes matched. The measurement covers offline file integrity checks.
 
@@ -26,11 +28,11 @@ Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server 
 
 **[Read the working paper on offline GGUF recovery](paper/gguf-recovery/)**. A 250.38 MB recovery file restored 36 deliberately damaged blocks in a 30.13 GB copy of Fit 3. The paper documents successful repairs, failure cases and the extra processing cost of double parity.
 
-* [Offline GGUF recovery](zchip-code/GGUF.md) recognises 16 Fit 3 and Muse Q downloads. Drop a complete model on the Windows Auto executable or use `zchip-server model FILE.gguf`. The first pass prepares a private recovery file. Repeat the action to check the model and create a verified copy if needed.
+* [Automatic recovery on Windows](zchip-code/GGUF.md) covers 16 Fit 3 and Muse Q downloads and two specific Qwen3.5 files in Ollama. After a complete file passes its SHA-256 check, Auto creates a private `.zcr` record. The monitor shows checks, delays and the path of any verified recovery. Keep independent backups.
 * [Auto startup](zchip-code/results/monitor-startup.md) now retains 25.25 MiB less decoded data for the built-in guide. The [V14 scanner](zchip-code/results/scan-plan.md) compares serial and parallel work locally before using extra cores on large, uniform files.
 * [Signed V14 interchange](zmath/SIGNED.md) explains the two signed conventions. Explicit conversion preserved all 17,330 tested row scores on ZChip Mind.
 
-These changes require a source build. The packaged downloads above are unchanged. ZChip works on
+The Server and Code changes require a source build. ZChip works on
 the files and operations it handles. Installing it does not accelerate
 unrelated applications or change your system performance settings.
 
@@ -129,7 +131,7 @@ With Go and ZMath Code 0.1.8 on PATH, run `go run ./release/maketables/main.go`
 from the repository root to check both tracked tables. Each edition is a
 separate Go module. Run `go test ./...` and `go build .` inside its directory.
 See [Windows builds](release/windows/), [kit packaging](release/developer/)
-or [all downloads](https://github.com/ResearchForumOnline/ZChip/releases/tag/v0.2.1).
+or [all releases](https://github.com/ResearchForumOnline/ZChip/releases).
 
 ## Research results
 

@@ -3,6 +3,14 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## 27 December 2026 · ZChip Auto 0.3.0
+
+- Automatic recovery on Windows for 16 Fit 3 and Muse Q releases and two Qwen3.5 files. The monitor shows verification, delays and the path of any recovered copy.
+- The faster GGUF verification path checks every byte. Off cancels a running pass. Checks respect activity, power, load, disk retries and free space.
+- Windows and Linux also support a single explicit model operation. Existing ZChip Mind backup and repair semantics and the ZChip Licence 1.0 are unchanged.
+
+[Release notes](release/notes/v0.3.0.md) · [Tests and limits](zchip-code/results/auto-030.md)
+
 ## 26 December 2026 · ZChip Licence 1.0
 
 Finalised the [software licence](LICENSE.md) and its [summary](LICENSING.md).
