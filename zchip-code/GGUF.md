@@ -4,6 +4,8 @@ A missing piece of a large model can otherwise mean downloading the entire file 
 
 This is a source feature. The existing Store app and 0.2.1 Auto download predate it.
 
+**[Try a repair without installing anything](https://researchforumonline.github.io/ZChip/recovery.html)**. The browser uses one generated 32 MiB tensor. The [Go command-line receipt](results/browser-fixture.json) records the expected model, record and damaged-file digests. To repeat the comparison, run `node research/browser_replay.cjs` with Node 22+ from `zchip-code`. The [Python driver](research/browser_fixture.py) regenerates the command-line evidence.
+
 ## One file, no settings
 
 1. Finish downloading a model from [SpectraMind-Q ZChip Fit 3](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF/tree/main) or [Muse Q ZChip Glimmer](https://huggingface.co/shafire/Muse-Q-ZChip-Glimmer-1.5-30B-GGUF/tree/main). Keep the original filename. Use a private, writable folder.

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09091a">
+  <meta name="description" content="Try ZChip GGUF repair in your browser. Damage a disposable 32 MiB model, verify its SHA-256, and test the limit of interleaved XOR parity.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ZChip · Try offline GGUF recovery</title>
+  <link rel="icon" type="image/png" href="zchip.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="recovery.css">
+  <script src="recovery.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap head">
+    <a class="brand" href="index.html"><img src="zchip.png" width="44" height="44" alt="">ZChip</a>
+    <nav aria-label="Main">
+      <a href="index.html">Auto</a>
+      <a href="code.html">Code &amp; Server</a>
+      <a href="recovery.html" aria-current="page">Recovery</a>
+      <a href="code.html#results">Results</a>
+      <a href="privacy.html">Privacy</a>
+    </nav>
+    <a class="repo" href="https://github.com/ResearchForumOnline/ZChip">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main id="main" class="wrap lab">
+  <div class="intro">
+    <div class="kicker"><span></span> Local experiment <b> / </b> GGUF recovery</div>
+    <h1>Break a model. <span>Try the repair.</span></h1>
+    <p>Can a small recovery file save a large download? Test it on 32 MiB of generated weights. Everything runs in your browser, without opening or uploading your files.</p>
+  </div>
+  <noscript>This experiment requires JavaScript. The paper and four model results below are available without it.</noscript>
+  <div class="instrument">
+    <div class="simulation">
+      <div class="caption"><h2>Block map</h2><span>First 32 of 512</span></div>
+      <p>Each column shares one recovery block. The numbers identify 64 KiB blocks in the file.</p>
+      <div id="map" aria-hidden="true"></div>
+      <div class="legend" aria-hidden="true"><span>Intact</span><span class="fault">Fault</span><span class="fixed">Restored</span></div>
+    </div>
+    <div class="controls">
+      <div class="caption"><h2>Choose a fault</h2><span id="count">4 blocks</span></div>
+      <div id="choices" role="group" aria-label="Fault patterns">
+        <button type="button" aria-pressed="false" data-case="one">One block</button>
+        <button type="button" aria-pressed="true" data-case="burst">Four adjacent</button>
+        <button type="button" aria-pressed="false" data-case="scatter">Three scattered</button>
+        <button type="button" aria-pressed="false" data-case="collision">Two in one lane</button>
+      </div>
+      <p id="plan">Blocks 8, 9, 10 and 11 lie in four different lanes.</p>
+      <button type="button" id="run" disabled>Run the repair <span aria-hidden="true">→</span></button>
+      <div class="outcome" role="status" aria-live="polite" aria-atomic="true">
+        <h3 id="status">Ready to test</h3>
+        <p id="outcome">The test builds a recovery record, changes the selected bytes and checks the full result.</p>
+      </div>
+      <details id="proof">
+        <summary>Inspect the SHA-256 values</summary>
+        <dl id="digests"><dt>Expected model</dt><dd id="original">Pending</dd>
+        <dt>Recovery record</dt><dd id="side">Pending</dd>
+        <dt>Damaged input</dt><dd id="damaged">Pending</dd>
+        <dt>Recovered output</dt><dd id="restored">Pending</dd></dl>
+      </details>
+    </div>
+  </div>
+  <div class="reading">
+    <div>
+      <h2>Why two faults can be worse than four</h2>
+      <p>One missing block in a column can be reconstructed from its neighbours in that column and a stored XOR sum. Two unknowns leave more than one possible answer. Try <strong>Two in one lane</strong> to see the refusal.</p>
+      <p>This browser implementation builds the same 278,608-byte recovery record as ZChip Code on this test file. It checks the expected hashes before trusting the model or recovery bytes. The generated file contains one synthetic tensor. No language model runs here.</p>
+    </div>
+    <div>
+      <h2>What happened on real models?</h2>
+      <p>In four controlled trials, ZChip recovered 62 damaged blocks. A 30.13 GB Fit 3 copy needed 250.38 MB of recovery data. All four repaired files matched the original SHA-256. The paper includes unsuccessful attempts and a comparison with dual parity.</p>
+      <p>Prepare protection while the file is healthy. Keep a separate backup. The model-file commands require the new source build.</p>
+      <div class="references"><a href="https://github.com/ResearchForumOnline/ZChip/tree/main/paper/gguf-recovery">Read the paper ↗</a><a href="https://github.com/ResearchForumOnline/ZChip/blob/main/zchip-code/GGUF.md">Use ZChip locally ↗</a><a href="https://github.com/ResearchForumOnline/ZChip/blob/main/zchip-code/results/browser-fixture.json">Check the test data ↗</a></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

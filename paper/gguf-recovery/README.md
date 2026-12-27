@@ -6,6 +6,8 @@
 
 Can a small private record save a damaged language-model download? We deliberately damaged disposable copies of a vision projector, Qwen3.5 9B, Muse Q Q2_K and SpectraMind-Q ZChip Fit 3 IQ3_S. The four completed planned trials restored 62 damaged blocks. A separate full read matched each trusted SHA-256. Protecting the 30.13 GB Fit 3 file required 250.38 MB. The paper records an additional unplanned change and an interrupted trial separately.
 
+[Try a recovery in your browser](https://researchforumonline.github.io/ZChip/recovery.html) with a 32 MiB synthetic file. The experiment reproduces the [command-line results](../../zchip-code/results/browser-fixture.json) for three successful repairs and one refusal.
+
 ## Evidence and limits
 
 | Question | Source material |

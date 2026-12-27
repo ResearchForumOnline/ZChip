@@ -20,6 +20,8 @@ Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server 
 
 ### New on the source branch
 
+**[Try a repair in your browser](https://researchforumonline.github.io/ZChip/recovery.html)**. Change a disposable 32 MiB sample, inspect its SHA-256 and test a fault that ZChip must refuse. No personal files are opened.
+
 **[Read the working paper on offline GGUF recovery](paper/gguf-recovery/)**. A 250.38 MB recovery file restored 36 deliberately damaged blocks in a 30.13 GB copy of Fit 3. The paper documents successful repairs, failure cases and the extra processing cost of double parity.
 
 * [Offline GGUF recovery](zchip-code/GGUF.md) recognises 16 Fit 3 and Muse Q downloads. Drop a complete model on the Windows Auto executable or use `zchip-server model FILE.gguf`. The first pass prepares a private recovery file. Repeat the action to check the model and create a verified copy if needed.

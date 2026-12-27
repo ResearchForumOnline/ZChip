@@ -51,7 +51,7 @@ header { border-bottom: 1px solid var(--line) }
 .brand,nav a,.repo,.button,.downloads a,.foot a { text-decoration: none }
 .brand { gap: 12px; margin-right: auto; color: white; font-size: 26px; font-weight: 700; letter-spacing: -.045em }
 .brand img { border-radius: 13px; border: 1px solid #393473 }
-nav { gap: 32px }
+nav { gap: 26px; flex-wrap: wrap }
 nav a,.repo { font-weight: 550; font-size: 15px; padding-block: 10px; color: var(--muted) }
 nav a[aria-current] { color: var(--blue) }
 .repo { gap: 8px; border: 1px solid #46446c; border-radius: 10px; padding: 8px 16px; color: white }
