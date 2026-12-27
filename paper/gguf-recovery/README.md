@@ -8,6 +8,8 @@ Can a small private record save a damaged language-model download? We deliberate
 
 [Try a recovery in your browser](https://researchforumonline.github.io/ZChip/recovery.html) with a 32 MiB synthetic file. The experiment reproduces the [command-line results](../../zchip-code/results/browser-fixture.json) for three successful repairs and one refusal.
 
+**[Follow-up on verification time](../../zchip-code/results/gguf-overlap.md)**. A subsequent implementation overlapped the full digest and block checks. The median read-only check of a 5.63 GB Qwen3.5 9B copy fell from 37.78 to 21.54 seconds in four pairs on the same PC. These measurements are separate from the original paper's recovery trials.
+
 ## Evidence and limits
 
 | Question | Source material |

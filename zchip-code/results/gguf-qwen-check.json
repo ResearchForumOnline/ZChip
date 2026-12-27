@@ -1,0 +1,39 @@
+{
+  "schema": "gguf-full-check-v1",
+  "system": "Windows",
+  "arch": "AMD64",
+  "gomaxprocs": 4,
+  "before_sha256": "016b3f8da133a32606f9997baf8d04d48fce679fe1ea363294413de2861e48e9",
+  "after_sha256": "907a218de40cc2d73e23ff297914ff1cf6a9ca89009f0fe2d4a25f69dcb494aa",
+  "size": 5629109120,
+  "healthy_sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+  "recovery_sha256": "ee1eb10264f1123bd48322ee1d6b8d9273a5ca8f062972e92cf6633597750c7c",
+  "parity_file_bytes": 46788880,
+  "pairs": [
+    {
+      "first": "before",
+      "before_ns": 41153559400,
+      "after_ns": 21712590100
+    },
+    {
+      "first": "after",
+      "before_ns": 37743040300,
+      "after_ns": 21364847000
+    },
+    {
+      "first": "before",
+      "before_ns": 37080153500,
+      "after_ns": 21799444900
+    },
+    {
+      "first": "after",
+      "before_ns": 37818927000,
+      "after_ns": 21102363100
+    }
+  ],
+  "before_ns": 37780983650.0,
+  "after_ns": 21538718550.0,
+  "reduction_pct": 42.99,
+  "wins": 4,
+  "passed": true
+}

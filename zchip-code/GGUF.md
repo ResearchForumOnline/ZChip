@@ -44,6 +44,10 @@ These are examples of two workflows. The first uses an adjacent record and autom
 
 Use `-json` to get machine-readable results, `-progress` for per-pass byte counts on stderr and Ctrl+C to request cancellation. `-stop-on-eof` is for controlling parents with piped stdin. Either a byte or EOF requests a stop. Code exits 1 for a damaged `check` even when repair is possible. A successful Code repair exits 0. `SHA256` refers to the healthy model, `ActualSHA256` to the input scanned. Counts include every damaged block, while `Offsets` lists at most the first 32 in bytes.
 
+## Automatic verification
+
+For an input of at least 32 MiB on a runtime with at least two logical CPUs, one optional worker computes the whole-file digest alongside the block checks. Concurrent scans continue serially if the worker is already busy. Both paths keep the same file format and verification requirements. See the [real and synthetic file comparisons](results/gguf-overlap.md), including a single-CPU control.
+
 ## Storage and failure modes
 
 - Enrolment checks the little-endian GGUF v2 or v3 header and a 24-byte to 4 TiB size bound. It checks bytes, without evaluating tensors or assessing model safety.

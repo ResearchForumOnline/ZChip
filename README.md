@@ -20,6 +20,8 @@ Auto 0.2.1 fixes self-test isolation and short Windows timings. Code and Server 
 
 ### New on the source branch
 
+**[Faster GGUF verification](zchip-code/results/gguf-overlap.md)**. Checking every byte of a 5.63 GB Qwen3.5 9B file took a median 21.54 seconds, down from 37.78 seconds on one Windows PC. All eight full-file hashes matched. The measurement covers offline file integrity checks.
+
 **[Try a repair in your browser](https://researchforumonline.github.io/ZChip/recovery.html)**. Change a disposable 32 MiB sample, inspect its SHA-256 and test a fault that ZChip must refuse. No personal files are opened.
 
 **[Read the working paper on offline GGUF recovery](paper/gguf-recovery/)**. A 250.38 MB recovery file restored 36 deliberately damaged blocks in a 30.13 GB copy of Fit 3. The paper documents successful repairs, failure cases and the extra processing cost of double parity.

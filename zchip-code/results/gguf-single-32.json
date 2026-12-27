@@ -1,0 +1,130 @@
+{
+  "schema": "gguf-overlap-v1",
+  "system": "Windows",
+  "arch": "AMD64",
+  "gomaxprocs": 1,
+  "before_sha256": "016b3f8da133a32606f9997baf8d04d48fce679fe1ea363294413de2861e48e9",
+  "after_sha256": "907a218de40cc2d73e23ff297914ff1cf6a9ca89009f0fe2d4a25f69dcb494aa",
+  "size": 33554464,
+  "healthy_sha256": "31b110641f92585ebcbbb28f8c75171dc96cebc2da1e4695f1472e1ac66ffd03",
+  "damaged_sha256": "6d31b08acb97a8d5957c016c93ef5abea501f5369ab97057626f6f4d7e175c05",
+  "recovery_sha256": "a49a78c71c6fe6a4955cf7c55ed7185caa3409ad85afddf1e176feb444cbc675",
+  "parity_file_bytes": 344176,
+  "results": {
+    "protect": {
+      "before_ns": 311903000.0,
+      "after_ns": 310622950.0,
+      "reduction_pct": 0.41,
+      "wins": 4,
+      "pairs": [
+        {
+          "first": "before",
+          "before_ns": 315115000,
+          "after_ns": 312981600
+        },
+        {
+          "first": "after",
+          "before_ns": 308691000,
+          "after_ns": 299510100
+        },
+        {
+          "first": "before",
+          "before_ns": 350718500,
+          "after_ns": 314251500
+        },
+        {
+          "first": "after",
+          "before_ns": 294501600,
+          "after_ns": 308264300
+        },
+        {
+          "first": "before",
+          "before_ns": 350676900,
+          "after_ns": 319466200
+        },
+        {
+          "first": "after",
+          "before_ns": 302241700,
+          "after_ns": 303927700
+        }
+      ]
+    },
+    "check": {
+      "before_ns": 269058050.0,
+      "after_ns": 269177350.0,
+      "reduction_pct": -0.04,
+      "wins": 3,
+      "pairs": [
+        {
+          "first": "after",
+          "before_ns": 271525400,
+          "after_ns": 268489200
+        },
+        {
+          "first": "before",
+          "before_ns": 268464500,
+          "after_ns": 267082000
+        },
+        {
+          "first": "after",
+          "before_ns": 268291300,
+          "after_ns": 269865500
+        },
+        {
+          "first": "before",
+          "before_ns": 268891100,
+          "after_ns": 270206000
+        },
+        {
+          "first": "after",
+          "before_ns": 269225000,
+          "after_ns": 271651800
+        },
+        {
+          "first": "before",
+          "before_ns": 271803200,
+          "after_ns": 267869700
+        }
+      ]
+    },
+    "repair": {
+      "before_ns": 924337650.0,
+      "after_ns": 929714850.0,
+      "reduction_pct": -0.58,
+      "wins": 4,
+      "pairs": [
+        {
+          "first": "before",
+          "before_ns": 910758200,
+          "after_ns": 892974600
+        },
+        {
+          "first": "after",
+          "before_ns": 907709000,
+          "after_ns": 929900600
+        },
+        {
+          "first": "before",
+          "before_ns": 888744100,
+          "after_ns": 904243200
+        },
+        {
+          "first": "after",
+          "before_ns": 977245200,
+          "after_ns": 963025100
+        },
+        {
+          "first": "before",
+          "before_ns": 937917100,
+          "after_ns": 929529100
+        },
+        {
+          "first": "after",
+          "before_ns": 1085030600,
+          "after_ns": 1009015000
+        }
+      ]
+    }
+  },
+  "passed": true
+}
