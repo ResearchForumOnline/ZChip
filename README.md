@@ -174,6 +174,11 @@ See [GPU-resident V14 storage, cold load and integrity scrubbing of a 0.6B model
 
 ## Papers and reproducibility
 
+Two new working papers test ZChip in local language models.
+[SpectraMind-Q ZChip Fit 3](paper/spectramind-q-fit-3/) improved from 142 to 152
+correct answers out of 200. The experimental [Muse Q ZChip Glimmer 1.5 30B](paper/muse-q-glimmer-1-5/)
+fell from 144 to 139. The [paper index](paper/) links both PDFs, DOIs and model downloads.
+
 Hussain, S. B. (2026). [*ZChip and One Trillion Simulated Shots*](docs/zchip-trillion.pdf).
 [Zenodo DOI 10.5281/zenodo.25643449](https://doi.org/10.5281/zenodo.25643449).
 The [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) grant applies

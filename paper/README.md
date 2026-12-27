@@ -1,5 +1,23 @@
 # ZChip papers
 
+## ZChip in local language models
+
+[Shafaet Brady Hussain](https://orcid.org/0009-0003-3420-7544), TalkToAI · 27 December 2026
+
+| Working paper | Original | Update | Read and download |
+| --- | ---: | ---: | --- |
+| [SpectraMind-Q ZChip Fit 3](spectramind-q-fit-3/) | 142/200 | 152/200 | [PDF](spectramind-q-fit-3/SpectraMind-Q-ZChip-Fit-3.pdf) · [DOI](https://doi.org/10.5281/zenodo.25676708) · [Academia.edu](https://www.academia.edu/184978476/SpectraMind_Q_ZChip_Fit_3) · [Model](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF) |
+| [Muse Q ZChip Glimmer 1.5 30B](muse-q-glimmer-1-5/) (experimental) | 144/200 | 139/200 | [PDF](muse-q-glimmer-1-5/Muse-Q-ZChip-Glimmer-1.5-30B.pdf) · [DOI](https://doi.org/10.5281/zenodo.25676824) · [Academia.edu](https://www.academia.edu/184978532/Muse_Q_ZChip_Glimmer_1_5_30B) · [Model](https://huggingface.co/shafire/Muse-Q-ZChip-Glimmer-1.5-30B-GGUF) |
+
+Each row compares the update with its own parent on a repeated English test.
+The experiments changed weights in memory. The scores do not cover every
+GGUF export. The simulated circuit scales changed no grades in either study.
+Fit 3 gained ten correct answers from attention adaptation. For Muse,
+the original Q5 answered five more questions correctly than the update.
+
+Both papers are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Each model page lists the separate terms for the weights and the Windows companion.
+
 ## ZChip and One Trillion Simulated Shots
 
 Shafaet Brady Hussain (2026). [*ZChip and One Trillion Simulated Shots*](../docs/zchip-trillion.pdf).
