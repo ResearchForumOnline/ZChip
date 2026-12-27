@@ -35,6 +35,14 @@ jobs:
             go -C "$module" vet ./...
             go -C "$module" test -count=1 ./...
           done
+      - name: Check GGUF buffer ownership under the race detector
+        if: runner.os == 'Linux'
+        env:
+          CGO_ENABLED: '1'
+        run: go -C zchip-code test -race -count=1 ./gguf
+      - name: Compare the browser repair with the CLI test cases
+        if: runner.os == 'Linux'
+        run: node zchip-code/research/browser_replay.cjs
       - name: Build Windows executables with version and icon resources
         if: runner.os == 'Windows'
         run: go run ./release/windows/build.go -out dist

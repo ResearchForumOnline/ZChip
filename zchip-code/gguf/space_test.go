@@ -15,8 +15,8 @@ func TestSpaceForLargeCopy(t *testing.T) {
 		ok   bool
 	}{{0, false, false}, {30130932031, false, false}, {30130932032, false, true}, {60130932032, true, false}, {60130932032, false, true}} {
 		e := spaceFor(out, 30130932032, func(p string) (uint64, error) {
-			if p != dir {
-				t.Error("wrong destination")
+			if p != filepath.Clean(dir) {
+				t.Errorf("checking space on %q, want %q", p, filepath.Clean(dir))
 			}
 			if v.fail {
 				return 0, errors.New("failed")

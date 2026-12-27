@@ -59,7 +59,8 @@ func Protect(ctx context.Context, model, recovery, pin string, trustLocal bool) 
 		return r, err
 	}
 	defer discard(tmp, &err)
-	fileHash, seal := sha256.New(), sha256.New()
+	fileHash, seal := newWholeDigest(l.size), sha256.New()
+	defer fileHash.stop()
 	buf := bufio.NewWriterSize(tmp, 1<<20)
 	w := io.MultiWriter(buf, seal)
 	var prefix [header]byte
@@ -81,7 +82,7 @@ func Protect(ctx context.Context, model, recovery, pin string, trustLocal bool) 
 			if _, err = io.ReadFull(in, b); err != nil {
 				return r, err
 			}
-			fileHash.Write(b)
+			fileHash.add(b)
 			sum := sha256.Sum256(b)
 			if _, err = w.Write(sum[:]); err != nil {
 				return r, err
@@ -93,7 +94,7 @@ func Protect(ctx context.Context, model, recovery, pin string, trustLocal bool) 
 			return r, err
 		}
 	}
-	sum := fileHash.Sum(nil)
+	sum := fileHash.sum()
 	if !matches(pin, sum) {
 		return r, errors.New("model SHA-256 mismatch, refusing to establish a baseline")
 	}
@@ -204,7 +205,8 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 		phase = "repair"
 	}
 	in := bufio.NewReaderSize(measured(ctx, f, phase, info.Size()), 1<<20)
-	actual, seal := sha256.New(), sha256.New()
+	actual, seal := newWholeDigest(info.Size()), sha256.New()
+	defer actual.stop()
 	stream := io.TeeReader(io.NewSectionReader(side, 0, si.Size()-digest), seal)
 	if _, err = io.CopyN(io.Discard, stream, header); err != nil {
 		return Report{}, err
@@ -233,7 +235,7 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 				return Report{}, err
 			}
 			clear(b[n:])
-			actual.Write(b[:n])
+			actual.add(b[:n])
 			sum := sha256.Sum256(b)
 			lane := j % lanes
 			if n != int64(len(b)) || !bytes.Equal(sum[:], sums[j*digest:(j+1)*digest]) {
@@ -304,13 +306,14 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 	if err = unchanged(f, info); err != nil {
 		return Report{}, err
 	}
-	r.ActualSHA256 = hex.EncodeToString(actual.Sum(nil))
+	inputSum := actual.sum()
+	r.ActualSHA256 = hex.EncodeToString(inputSum)
 	if err = ctx.Err(); err != nil {
 		return Report{}, err
 	}
 	switch {
 	case r.DamagedBlocks == 0:
-		if !bytes.Equal(actual.Sum(nil), expected[:]) {
+		if !bytes.Equal(inputSum, expected[:]) {
 			return Report{}, errors.New("whole model SHA-256 mismatch")
 		}
 		r.Status = "healthy"
