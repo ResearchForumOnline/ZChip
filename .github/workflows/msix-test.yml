@@ -1,0 +1,41 @@
+name: Store candidate installation
+on:
+  push:
+    branches: [qa/msix-1.3.0.0]
+permissions: {}
+jobs:
+  install:
+    if: github.repository == 'ResearchForumOnline/ZChip' && github.ref == 'refs/heads/qa/msix-1.3.0.0'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      # Match the previous private asset workflow. Only the download step
+      # receives the transient token. No repository credentials are retained.
+      contents: write
+    steps:
+      - name: Verify private candidate on the disposable Windows runner
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or
+              $env:GITHUB_REPOSITORY -ne 'ResearchForumOnline/ZChip' -or $env:GITHUB_REF -ne 'refs/heads/qa/msix-1.3.0.0') {
+            throw 'Unexpected runner'
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'candidate.msix'
+          if (Test-Path -LiteralPath $file) { throw 'Runner candidate path already exists' }
+          $headers = @{Authorization="Bearer $env:GH_TOKEN"; Accept='application/octet-stream'}
+          Invoke-WebRequest -Headers $headers -Uri "https://api.github.com/repos/ResearchForumOnline/ZChip/releases/assets/954035998" -OutFile $file
+          if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -cne '706C47F75A9997C8A3CBDA8CB406BDD4C71A53666494247EC22EFAF2F39894A1') { throw 'Candidate hash mismatch' }
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test install, launch, model handling, recovery, restart and removal
+        shell: powershell
+        run: ./release/msix/Test-Deployment.ps1
+      - name: Print installed verification record
+        shell: pwsh
+        run: |
+          $record = Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'installed-package.json') -Raw | ConvertFrom-Json
+          if ($record.result -ne 'success' -or $record.total -lt 60 -or $record.msix -cne '706C47F75A9997C8A3CBDA8CB406BDD4C71A53666494247EC22EFAF2F39894A1') { throw 'Incomplete verification record' }
+          Write-Host ('ZCHIP_INSTALL_JSON ' + ($record | ConvertTo-Json -Depth 5 -Compress))
