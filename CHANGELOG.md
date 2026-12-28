@@ -3,6 +3,14 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.4
+
+- Restart CPU sampling after a missing or inconsistent Windows or Linux reading.
+- Ignore impossible battery percentages and retain the lowest valid percentage on systems with multiple batteries.
+- Use ZMath Code in Server source builds to assess parallel file scan trials. Retain the serial count if readings disagree.
+
+[Release notes](release/notes/v0.3.4.md)
+
 ## ZChip Auto 0.3.3
 
 - Wait for reliable CPU samples and two readings at or below 70% after a busy period.

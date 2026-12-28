@@ -1,0 +1,32 @@
+# Probe one fixed prefix in serial, parallel, parallel, serial order.
+# Input contains elapsed nanoseconds and exact counter agreement for each
+# completed pass. A zero return keeps serial processing. A positive return
+# chooses the worker count for the next pass. -1 accepts both pairs.
+fn scan_probe(available: i64, elapsed: vec, equal: vec) -> i64:
+    let n = len(elapsed)
+    if available < 2 or available > 4 or n < 1 or n > 4 or n != len(equal):
+        return 0
+    let budget = 2000000
+    for i in range(n):
+        if equal[i] != 1 or elapsed[i] <= 0 or elapsed[i] > budget:
+            return 0
+        budget = budget - elapsed[i]
+    if n >= 2:
+        if 5 * elapsed[1] > 4 * elapsed[0]:
+            return 0
+    if n == 4:
+        if 5 * elapsed[2] > 4 * elapsed[3]:
+            return 0
+        return -1
+    if n == 3:
+        return 1
+    return available
+
+# A cached success can no longer request more CPUs than the process has.
+# A tail shorter than the tested prefix always stays serial.
+fn scan_workers(approved: i64, available: i64, words: i64, minimum: i64) -> i64:
+    if approved < 2 or approved > 4 or approved > available:
+        return 1
+    if minimum < 1 or words < minimum:
+        return 1
+    return approved

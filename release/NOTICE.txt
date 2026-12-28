@@ -1,4 +1,4 @@
-ZChip 0.3.3
+ZChip 0.3.4
 Copyright 2026 Shafaet Brady Hussain. See LICENSE.md for the project terms.
 
 The 32-word V14 mapping is from Shafaet Brady Hussain, Quantum Seal V (2026).

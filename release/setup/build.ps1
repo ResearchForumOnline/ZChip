@@ -12,8 +12,8 @@ $MakeNSIS = (Resolve-Path -LiteralPath $MakeNSIS).ProviderPath
 $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if (Test-Path -LiteralPath $OutputPath) { throw "Output already exists: $OutputPath" }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($Payload)
-if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.3') {
-    throw 'Build the branded ZChip Auto 0.3.3 executable first.'
+if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.4') {
+    throw 'Build the branded ZChip Auto 0.3.4 executable first.'
 }
 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Payload))
 try {

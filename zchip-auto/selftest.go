@@ -57,6 +57,16 @@ func runSelfTest() int {
 	dataDirOverride = stateTmp
 
 	// Exercise the same embedded scheduler shipped in the monitor.
+	var sampler cpuWindow
+	t.check("CPU sampling after a failed read", sampler.observe(windowsTimes, []int64{100, 200, 20}) == -1 &&
+		sampler.observe(windowsTimes, []int64{125, 260, 60}) == 75 &&
+		sampler.observe(windowsTimes, nil) == -1 &&
+		sampler.observe(windowsTimes, []int64{200, 350, 70}) == -1 &&
+		sampler.observe(windowsTimes, []int64{260, 420, 100}) == 40,
+		"a fresh baseline is required after missing device counters")
+	battery := batteryReading(PowerState{BatteryPct: -1}, true, 42)
+	battery = batteryReading(battery, false, 255)
+	t.check("ZMath battery status", battery.OnBattery && battery.BatteryPct == 42, "a missing second percentage cannot override a discharging battery")
 	t.check("ZMath CPU budget", loadPercent(29, 100) == 71 &&
 		backgroundPause(false, PowerState{}, 71, 25) == PauseLoad &&
 		backgroundPause(false, PowerState{}, 25, 70) == PauseNone &&

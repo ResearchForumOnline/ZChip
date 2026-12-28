@@ -30,11 +30,7 @@ func readPower() PowerState {
 	if r == 0 {
 		return st
 	}
-	st.OnBattery = sps.ACLineStatus == 0
-	if sps.BatteryLifePercent != 255 {
-		st.BatteryPct = int(sps.BatteryLifePercent)
-	}
-	return st
+	return batteryReading(st, sps.ACLineStatus == 0, int(sps.BatteryLifePercent))
 }
 
 type filetime struct {
@@ -46,12 +42,9 @@ func (f filetime) ns100() uint64 {
 	return uint64(f.High)<<32 | uint64(f.Low)
 }
 
-// loadSampler computes busy percentage from GetSystemTimes deltas
-// (kernel time includes idle time).
-type loadSampler struct {
-	prevIdle, prevKernel, prevUser uint64
-	primed                         bool
-}
+// Pass native ticks unchanged. ZMath accounts for the Windows kernel
+// counter containing idle time and for restarts or missing samples.
+type loadSampler struct{ window cpuWindow }
 
 func newLoadSampler() *loadSampler { return &loadSampler{} }
 
@@ -63,15 +56,7 @@ func (s *loadSampler) Pct() int {
 		uintptr(unsafe.Pointer(&user)),
 	)
 	if r == 0 {
-		return -1
+		return s.window.observe(windowsTimes, nil)
 	}
-	i, k, u := idle.ns100(), kernel.ns100(), user.ns100()
-	if !s.primed || i < s.prevIdle || k < s.prevKernel || u < s.prevUser {
-		s.prevIdle, s.prevKernel, s.prevUser, s.primed = i, k, u, true
-		return -1
-	}
-	idleDelta := i - s.prevIdle
-	totalDelta := (k - s.prevKernel) + (u - s.prevUser)
-	s.prevIdle, s.prevKernel, s.prevUser = i, k, u
-	return loadPercent(idleDelta, totalDelta)
+	return s.window.observe(windowsTimes, []int64{int64(idle.ns100()), int64(kernel.ns100()), int64(user.ns100())})
 }

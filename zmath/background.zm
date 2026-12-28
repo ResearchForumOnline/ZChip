@@ -16,7 +16,7 @@ fn background_pause(off: i64, samples: vec, battery: i64) -> i64:
             return 3
     return 0
 
-# Counter deltas are measured by the platform. -1 means no valid sample.
+# Counter deltas use one consistent platform snapshot. -1 means no valid sample.
 fn load_percent(idle: i64, total: i64) -> i64:
     if total <= 0 or idle < 0 or idle > total or total > 92233720368547758:
         return -1
@@ -62,3 +62,57 @@ fn scan_plan(sizes: vec, manual: i64, kind: i64, age: i64, expiry: i64, modified
     if modified < 60:
         return 5
     return 0
+
+# Consecutive native CPU readings. A missing read invalidates the baseline.
+# Format 1 is Windows [idle, kernel including idle, user] in 100 ns ticks.
+# Format 2 is Linux /proc/stat fields user through steal. Exclude guest
+# columns because the kernel has already counted guest time in user/nice.
+# -2 discards malformed readings, -1 starts a new baseline, 0..100 is busy.
+fn cpu_window(format: i64, previous: vec, current: vec) -> i64:
+    let width = len(current)
+    if format == 1:
+        if width != 3:
+            return -2
+        if current[0] > current[1]:
+            return -2
+    elif format == 2:
+        if width < 4 or width > 8:
+            return -2
+    else:
+        return -2
+    for i in range(width):
+        if current[i] < 0:
+            return -2
+    if len(previous) != width:
+        return -1
+    let idle = 0
+    let total = 0
+    for j in range(width):
+        if previous[j] < 0 or previous[j] > current[j]:
+            return -1
+        let delta = current[j] - previous[j]
+        if format == 1 and j == 0:
+            idle = delta
+        else:
+            if delta > 92233720368547758 - total:
+                return -2
+            total = total + delta
+            if format == 2 and (j == 3 or j == 4):
+                idle = idle + delta
+            if format == 1 and j == 1 and idle > delta:
+                return -2
+    return load_percent(idle, total)
+
+# Fold a single battery reading into this sample only. The low byte
+# encodes 0 for unknown or 1..101 for 0..100%. Bit 8 is discharging.
+# A bad capacity cannot erase a valid reading from another battery.
+fn battery_sample(previous: i64, was_discharging: i64, percent: i64, discharging: i64) -> i64:
+    let value = 0
+    if previous >= 0 and previous <= 100:
+        value = previous + 1
+    if percent >= 0 and percent <= 100:
+        if value == 0 or percent + 1 < value:
+            value = percent + 1
+    if discharging == 1 or was_discharging == 1:
+        return value + 256
+    return value

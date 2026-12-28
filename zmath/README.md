@@ -106,12 +106,23 @@ See the [verification record](VERIFICATION.md) for measured results.
 
 [background.zm](background.zm) decides when to pause and when a saved model-check result is still useful. It receives CPU counters, file sizes and ages. Paths, model contents, system APIs and verification stay in Go. On Windows and Linux a missing CPU sample pauses automatic work. The generic fallback for other systems has no native CPU reader. A busy PC needs two readings at or below 70% to resume. A model with an empty recovery record cannot reuse a positive result.
 
-The generated Go module is checked in for offline builds. From the repository root, use the ZMath Code 0.1.12 source preview to regenerate it into a new file and compare it with the shipped module.
+The same program reads a pair of counter snapshots from the native adapter. Windows reports idle time within kernel time. The Linux aggregate includes idle and I/O wait, and already includes guest ticks in user and nice. A failed read discards the baseline. A reset or layout change needs a new valid interval before automatic work can resume. The operating system calls remain in Go. For each fresh sample ZMath combines battery readings, keeps the lowest valid percentage and pauses automatic checks if any battery is discharging. Missing or invalid capacity data cannot erase a valid reading from another battery.
+
+## Server file scans
+
+[scan_workers.zm](scan_workers.zm) decides whether to parallelize large, uniformly packed file scans. A trial measures the same prefix in serial, parallel, parallel and serial order. Both parallel readings must save at least 20% and the four measured durations must total at most 2 ms. Any counter disagreement or invalid clock reading retains the serial result. Later calls check the cached worker count against current capacity. The scanner uses up to four workers. Go owns the bytes, goroutines and reduction. This affects file scans only.
+
+Both generated Go modules are bundled for offline builds. To verify them from the repository root with ZMath Code 0.1.12 and Python 3, run
 
 ~~~sh
-zmath check zmath/background.zm
-zmath emit-host zmath/background.zm -o candidate.go
-git diff --no-index zchip-auto/background_zm.go candidate.go
-cd zchip-auto
-go test ./...
+python zmath/check_hosts.py zmath
+go -C zchip-auto test .
+go -C zchip-server test .
+~~~
+
+To regenerate after a source edit, use unused filenames at the repository root. Review the results, replace the matching files in `zchip-auto` and `zchip-server` and repeat the checks.
+
+~~~sh
+zmath emit-host zmath/background.zm -o background_zm.go
+zmath emit-host zmath/scan_workers.zm -o scan_workers_zm.go
 ~~~

@@ -44,10 +44,7 @@ func (p *packedFilePlan) scan(data []byte, n, fileBytes int) VaultCounters {
 		})
 		data, n = data[size:], n-scanProbeWords
 	}
-	k := p.workers
-	if n < scanProbeWords || k < 2 || k > limit {
-		k = 1
-	}
+	k := approvedScanWorkers(p.workers, limit, n)
 	prefix.add(scanUniformChunks(data, n, k))
 	return prefix
 }
@@ -56,27 +53,37 @@ func (p *packedFilePlan) scan(data []byte, n, fileBytes int) VaultCounters {
 // counters and at least 20% less elapsed time on both pairs. Decline on
 // a slow or unreliable clock, high local contention, or disagreement.
 func chooseScanWorkers(limit int, measure func(int) (VaultCounters, time.Duration)) (int, VaultCounters) {
-	var reference VaultCounters
-	var spent time.Duration
-	for pair := 0; pair < 2; pair++ {
-		var dt [2]time.Duration
-		for i := 0; i < 2; i++ {
-			arm := i ^ (pair & 1)
-			c, elapsed := measure([2]int{1, limit}[arm])
-			if pair == 0 && i == 0 {
-				reference = c
-			}
-			if c != reference || elapsed <= 0 || elapsed > 2*time.Millisecond-spent {
-				return 1, reference
-			}
-			spent += elapsed
-			dt[arm] = elapsed
+	// The actual serial result is always retained, including on an
+	// evaluator error or a timer discontinuity. Only Go reads model bytes.
+	ref, first := measure(1)
+	elapsed := [4]int64{int64(first)}
+	equal := [4]int64{1}
+	for done := 1; done <= len(elapsed); done++ {
+		next, err := ZMathCall("scan_probe", []int64{int64(limit)}, elapsed[:done], equal[:done])
+		if err != nil || next == 0 {
+			break
 		}
-		if 5*dt[1] > 4*dt[0] {
-			return 1, reference
+		if next == -1 && done == len(elapsed) && limit >= 2 && limit <= maxScanWorkers {
+			return limit, ref
 		}
+		if done == len(elapsed) || next < 1 || next > int64(limit) || next > maxScanWorkers {
+			break
+		}
+		c, duration := measure(int(next))
+		if c == ref {
+			equal[done] = 1
+		}
+		elapsed[done] = int64(duration)
 	}
-	return limit, reference
+	return 1, ref
+}
+
+func approvedScanWorkers(approved, limit, words int) int {
+	k, err := ZMathCall("scan_workers", []int64{int64(approved), int64(limit), int64(words), scanProbeWords})
+	if err != nil || k < 2 || k > int64(limit) || k > maxScanWorkers || k != int64(approved) {
+		return 1
+	}
+	return int(k)
 }
 
 // Split only on whole seven-byte groups. The last piece owns any tail.

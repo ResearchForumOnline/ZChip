@@ -18,6 +18,8 @@ The monitor, guide and CPU benchmarks work offline without an account.
 [Monitor screenshot](docs/monitor.png) ·
 [Watch the film](https://www.youtube.com/watch?v=8Olt3gI9McQ)
 
+The [0.3.4 source](release/notes/v0.3.4.md) checks CPU intervals and battery readings in ZMath Code on Windows and Linux. If an operating system reading fails, Auto waits for a fresh interval before running automatic work.
+
 [Auto 0.3.3](release/notes/v0.3.3.md) checks CPU load before starting model checks. A busy PC gets two readings at or below 70% before work resumes. Since [0.3.1](release/notes/v0.3.1.md), Auto also supports portable TalkToAi Code profiles on Windows. Use `talk-models` to compare model file sizes without starting the monitor or reading large downloads.
 
 ### Recovery and research
