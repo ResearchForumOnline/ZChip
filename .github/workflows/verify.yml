@@ -8,6 +8,33 @@ permissions:
   contents: read
 
 jobs:
+  macos-cli:
+    name: Check the native Auto CLI on macOS
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Test the decoder and the local CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ZCHIP_DATA_DIR="$RUNNER_TEMP/auto-profile"
+          go version
+          go -C zchip-code test -count=1 ./mind14
+          go -C zchip-auto test -count=1 -run 'Test(MindDecode|Guide|BundledGuide|EmbeddedZMath)' .
+          go -C zchip-auto build -trimpath -buildvcs=false -o "$RUNNER_TEMP/zchip-auto" .
+          "$RUNNER_TEMP/zchip-auto" version
+          "$RUNNER_TEMP/zchip-auto" self-test
+
   verify:
     name: Test all editions on ${{ matrix.os }}
     strategy:

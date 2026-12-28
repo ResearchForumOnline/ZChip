@@ -1,0 +1,4 @@
+e45b823ff5ac162c90bc0fcbb0304a9e417667fc324fe81c7a3feebd0e6059eb  THIRD-PARTY-NOTICES.txt
+43ac1da98da0894ed371fda88909feb8d52236658a0e546748698c214d42716e  zchip-auto-linux-amd64
+d9466a4acc17609502025bc2c8d173acf8af2f1099deffba7b3e6cc427a96243  ZChip-Auto-Setup-x64.exe
+3f847861277dc392607db46eede02c5d91022b2ba3aef354b2a6e886d5ac19df  zchip-auto-windows-amd64.exe

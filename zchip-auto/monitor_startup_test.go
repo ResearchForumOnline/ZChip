@@ -50,8 +50,8 @@ func TestBundledGuideMatchesFullModel(t *testing.T) {
 
 func TestGuideValidatesUnusedTensors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "fixture.v14")
-	// Exercise growing and shrinking scratch space on both sides of the
-	// embedding table, including a non-byte-aligned final word.
+	// Check unused tensors on both sides of the embedding table,
+	// including a non-byte-aligned final word.
 	if err := WriteAgentWeights(path, []fixtureTensor{
 		{name: "first", scales: []float32{1}, ints: []int8{2, -8}},
 		{name: "tok.weight", scales: []float32{.125, .5}, ints: []int8{1, 2, 3, -2, -1, 0}},
@@ -112,9 +112,51 @@ func TestGuideValidatesUnusedTensors(t *testing.T) {
 				t.Fatalf("guide: %+v full: %+v (%v)", got, want, err)
 			}
 			if model != nil && !reflect.DeepEqual(model.Values["tok.weight"], full.Values["tok.weight"]) {
-				t.Fatal("scratch reuse changed token values")
+				t.Fatal("token values changed")
 			}
 		})
+	}
+}
+
+func TestGuideBlockBoundaries(t *testing.T) {
+	for _, width := range []int{1, 3, 255, 256, 1023, 1024, 1025, 2051} {
+		rows := 1 + 2050/width
+		count := rows * width
+		scales := make([]float32, rows)
+		scaleData := make([]byte, rows*4)
+		for i := range scales {
+			scales[i] = float32(i-1) * .125
+			binary.LittleEndian.PutUint32(scaleData[i*4:], math.Float32bits(scales[i]))
+		}
+		clean := make([]uint16, count)
+		for i := range clean {
+			clean[i] = Codewords[i%32]
+		}
+		for _, fault := range []int{-1, 1023, 1024, 1025, 2048, count - 1} {
+			words := append([]uint16(nil), clean...)
+			words[0] ^= 1
+			words[count-1] ^= 3
+			if fault >= 0 {
+				words[fault] = 0 // rejected by this codebook
+			}
+			packed := PackWords(words)
+			var full, guide AgentStatus
+			ints := make([]int8, count)
+			if bad := unpackMind(packed, ints, &full); bad != fault {
+				t.Fatalf("unexpected full decode result %d", bad)
+			}
+			values, bad := decodeGuideRows(packed, scaleData, count, width, &guide)
+			if bad != fault || guide != full || (fault >= 0 && values != nil) {
+				t.Fatalf("row width %d, fault %d: %d %+v vs %+v", width, fault, bad, guide, full)
+			}
+			if fault < 0 {
+				for i, want := range expandRows(ints, scales) {
+					if math.Float32bits(values[i]) != math.Float32bits(want) {
+						t.Fatalf("width %d: scaled value changed at %d", width, i)
+					}
+				}
+			}
+		}
 	}
 }
 

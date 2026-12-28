@@ -17,6 +17,19 @@ Closing the browser leaves Auto in the tray. The **Off** switch stops background
 
 On Linux x64, download [Auto](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.1/zchip-auto-linux-amd64), run `chmod +x zchip-auto-linux-amd64` followed by `./zchip-auto-linux-amd64 run`, then open <http://127.0.0.1:38114/>.
 
+## Run the command line on macOS
+
+From a source checkout with Go 1.23 or newer, run the following in Terminal.
+
+```sh
+cd zchip-auto
+CGO_ENABLED=0 go build -trimpath -o ./zchip-auto .
+./zchip-auto self-test
+./zchip-auto run
+```
+
+Open <http://127.0.0.1:38114/> on the same Mac. Leave Terminal open and press Ctrl+C there to stop the monitor. The macOS build runs in the foreground. It has no native tray, automatic sign-in registration, automatic model discovery or power and CPU load monitoring. Use `./zchip-auto model FILE.gguf` for an explicit [supported model operation](../zchip-code/GGUF.md). A signed Mac app and installer are unavailable.
+
 ## Use the monitor
 
 ### Portable TalkToAi profiles on Windows (0.3.1)

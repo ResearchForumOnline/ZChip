@@ -185,7 +185,6 @@ func decodeMindTensors(data []byte, path string, guideOnly bool) (*MindModel, Ag
 	if !guideOnly {
 		model.Ints = make(map[string][]int8)
 	}
-	var scratch []int8
 	status.Name = header.Name
 	status.Tensors = len(header.Tensors)
 	off := 0
@@ -214,32 +213,29 @@ func decodeMindTensors(data []byte, path string, guideOnly bool) (*MindModel, Ag
 			return nil, status, nil
 		}
 		off += packedBytes
-		var ints []int8
-		if guideOnly {
-			// unpackMind overwrites the whole slice on success. No signed
-			// values escape the loop when loading the bundled guide.
-			if cap(scratch) < t.Count {
-				scratch = make([]int8, t.Count)
+		var rejected int
+		switch {
+		case guideOnly && t.Name != "tok.weight":
+			rejected = checkMindWords(packed, t.Count, nil, &status)
+		case guideOnly:
+			model.Values[t.Name], rejected = decodeGuideRows(packed, scaleTable, t.Count, t.Count/t.Rows, &status)
+		default:
+			ints := make([]int8, t.Count)
+			rejected = unpackMind(packed, ints, &status)
+			if rejected < 0 {
+				model.Ints[t.Name] = ints
+				scales := make([]float32, t.Rows)
+				for i := range scales {
+					scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(scaleTable[i*4:]))
+				}
+				model.Values[t.Name] = expandRows(ints, scales)
 			}
-			ints = scratch[:t.Count]
-		} else {
-			ints = make([]int8, t.Count)
 		}
-		if i := unpackMind(packed, ints, &status); i >= 0 {
-			status.Reason = fmt.Sprintf("word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected", i, t.Name)
+		if rejected >= 0 {
+			status.Reason = fmt.Sprintf("word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected", rejected, t.Name)
 			return nil, status, nil
 		}
 		status.Values += t.Count
-		if !guideOnly {
-			model.Ints[t.Name] = ints
-		}
-		if !guideOnly || t.Name == "tok.weight" {
-			scales := make([]float32, t.Rows)
-			for i := range scales {
-				scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(scaleTable[i*4:]))
-			}
-			model.Values[t.Name] = expandRows(ints, scales)
-		}
 	}
 	if off != len(body) {
 		status.Reason = "unexpected data after final tensor"
@@ -250,6 +246,33 @@ func decodeMindTensors(data []byte, path string, guideOnly bool) (*MindModel, Ag
 	status.Reason = "weights verified and loaded"
 	model.Status = status
 	return model, status, nil
+}
+
+// The guide retains only scaled token values. A full block is a multiple of
+// four words, so it always ends at a byte boundary, even mid-row.
+func decodeGuideRows(data, scales []byte, count, width int, status *AgentStatus) ([]float32, int) {
+	values := make([]float32, count)
+	var scratch [1024]int8
+	for base := 0; base < count; {
+		n := min(len(scratch), count-base)
+		size := (n*14 + 7) / 8
+		if i := unpackMind(data[:size], scratch[:n], status); i >= 0 {
+			return nil, base + i
+		}
+		for offset := 0; offset < n; {
+			row := (base + offset) / width
+			stop := min(n, (row+1)*width-base)
+			scale := math.Float32frombits(binary.LittleEndian.Uint32(scales[row*4:]))
+			dst := values[base+offset : base+stop]
+			for j, q := range scratch[offset:stop] {
+				dst[j] = float32(q) * scale
+			}
+			offset = stop
+		}
+		base += n
+		data = data[size:]
+	}
+	return values, -1
 }
 
 // WriteAgentWeights writes a format-1 ZCMIND14 file. It exists so the

@@ -3,6 +3,14 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.2
+
+- Validate all 5,623,808 ZChip Mind weights while expanding the guide's token table in bounded blocks.
+- Resume grouped decoding after a correctable error. Auto and Server source builds share the same ZMath-generated V14 table.
+- Keep the existing model format, signed values, recovery records and backup behavior.
+
+[Release notes](release/notes/v0.3.2.md) · [Paired measurements](zchip-code/results/mind-decode.md)
+
 ## ZChip Auto 0.3.1
 
 - On Windows, include an explicitly configured portable TalkToAi Code profile in regular model checks. The existing local storage, disk, power and load checks still apply.

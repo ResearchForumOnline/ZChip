@@ -1,0 +1,103 @@
+package main
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"math"
+	"runtime"
+	"slices"
+	"testing"
+)
+
+// INSERT_BASELINE
+
+// Test overlay only. Measure the two paths on the same in-memory fixture,
+// alternating their order. Every output is compared outside the timer.
+func TestMindDecoderPairs(t *testing.T) {
+	if runtime.GOMAXPROCS(0) != 1 {
+		t.Fatal("use one Go worker")
+	}
+	fmt.Printf("MIND_ENV %s %s/%s\n", runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	expected, info, err := baselineDecode(stockMind, "guide", true)
+	if err != nil || expected == nil || info.Valid != 5623808 || info.Tensors != 77 {
+		t.Fatal("wrong stock model")
+	}
+	measured := func(name string, run func(int), compare func()) {
+		for pair := 0; pair <= 16; pair++ {
+			var ns, allocated [2]int64
+			for turn := 0; turn < 2; turn++ {
+				arm := (turn + pair) % 2
+				var before, after runtime.MemStats
+				runtime.ReadMemStats(&before)
+				start := startMeasurement()
+				run(arm)
+				ns[arm] = start.elapsed().Nanoseconds()
+				runtime.ReadMemStats(&after)
+				allocated[arm] = int64(after.TotalAlloc - before.TotalAlloc)
+			}
+			compare()
+			if pair != 0 {
+				fmt.Printf("MIND_ROW %s,%d,%d,%d,%d,%d,%d\n",
+					name, pair, pair%2, ns[0], ns[1], allocated[0], allocated[1])
+			}
+		}
+	}
+	var models [2]*MindModel
+	var stats [2]AgentStatus
+	var errs [2]error
+	measured("guide", func(arm int) {
+		decode := [2]func([]byte, string, bool) (*MindModel, AgentStatus, error){baselineDecode, decodeMindTensors}
+		models[arm], stats[arm], errs[arm] = decode[arm](stockMind, "guide", true)
+	}, func() {
+		for arm, m := range models {
+			if errs[arm] != nil || stats[arm] != info || m == nil ||
+				!slices.Equal(m.Values["tok.weight"], expected.Values["tok.weight"]) {
+				t.Fatal("guide output differs")
+			}
+		}
+	})
+	type chunk struct {
+		data []byte
+		out  [2][]int8
+	}
+	var chunks []chunk
+	rest := stockMind[12+binary.LittleEndian.Uint32(stockMind[8:]):]
+	for _, tensor := range expected.Header.Tensors {
+		n := tensor.Count
+		size := (n*14 + 7) / 8
+		rest = rest[tensor.Rows*4:]
+		chunks = append(chunks, chunk{slices.Clone(rest[:size]), [2][]int8{make([]int8, n), make([]int8, n)}})
+		rest = rest[size:]
+	}
+	for _, name := range []string{"clean", "sparse"} {
+		faults := 0
+		if name == "sparse" {
+			for _, c := range chunks {
+				for i := 0; i < len(c.out[0]); i += 1008 {
+					c.data[i/4*7] ^= 3
+					faults++
+				}
+			}
+			fmt.Printf("MIND_FAULTS %d\n", faults)
+		}
+		measured(name, func(arm int) {
+			unpack := [2]func([]byte, []int8, *AgentStatus) int{baselineUnpack, unpackMind}
+			stats[arm] = AgentStatus{}
+			for _, c := range chunks {
+				if unpack[arm](c.data, c.out[arm], &stats[arm]) != -1 {
+					t.Fatal("unexpected rejection")
+				}
+			}
+		}, func() {
+			if stats[0] != stats[1] || stats[0].Valid != info.Valid-faults || stats[0].Recovered != faults {
+				t.Fatal("counter mismatch")
+			}
+			for _, c := range chunks {
+				if !slices.Equal(c.out[0], c.out[1]) {
+					t.Fatal("signed values differ")
+				}
+			}
+		})
+	}
+}

@@ -1,0 +1,41 @@
+# ZCMIND14 format 1 stores p = value + 16. A decoder byte contains p
+# and bit 5 records a recovery. Reserve 255 for the first rejected word.
+fn mind_tag(word: i64) -> i64:
+    if word < 0 or word >= 16384:
+        return 255
+    let p = recover14(word)
+    if p < 0:
+        return 255
+    if word == v14(p):
+        return p
+    return p + 32
+
+fn signed_value(tag: i64) -> i64:
+    assert(tag >= 0 and tag < 64)
+    return (tag & 31) - 16
+
+fn emit():
+    for w in range(16384):
+        print(mind_tag(w))
+
+fn main():
+    let clean = 0
+    let fixed = 0
+    let rejected = 0
+    for w in range(16384):
+        let tag = mind_tag(w)
+        if tag == 255:
+            rejected += 1
+        else:
+            let p = tag & 31
+            let value = signed_value(tag)
+            assert(value == signed5(v14(p ^ 16)))
+            let distance = popcount(w ^ v14(p))
+            if tag < 32:
+                assert(distance == 0)
+                clean += 1
+            else:
+                assert(distance == 1 or distance == 2)
+                fixed += 1
+    assert(clean == 32 and fixed == 3360 and rejected == 12992)
+    print("ZChip Mind tags", clean, fixed, rejected)

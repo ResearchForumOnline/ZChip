@@ -14,27 +14,46 @@ import (
 	"strconv"
 )
 
-func main() {
-	bin := flag.String("zmath", "zmath", "ZMath Code 0.1.8 executable")
-	write := flag.Bool("write", false, "regenerate both product tables")
-	flag.Parse()
-	src := filepath.Join("zmath", "codebooks.zm")
-	audit := exec.Command(*bin, "run", src)
+const count = 1 << 14
+
+func generate(bin, name string) [][]byte {
+	src := filepath.Join("zmath", name)
+	audit := exec.Command(bin, "run", src)
 	audit.Stdout, audit.Stderr = os.Stdout, os.Stderr
 	if err := audit.Run(); err != nil {
 		log.Fatal(err)
 	}
-	cmd := exec.Command(*bin, "call", src, "emit")
+	cmd := exec.Command(bin, "call", src, "emit")
 	cmd.Stderr = os.Stderr
 	result, err := cmd.Output()
 	if err != nil {
 		log.Fatal(err)
 	}
 	fields := bytes.Fields(result)
-	const count = 1 << 14
 	if len(fields) != count {
-		log.Fatalf("expected %d pairs of states, got %d", count, len(fields))
+		log.Fatalf("%s: expected %d states, got %d", name, count, len(fields))
 	}
+	return fields
+}
+
+func verify(path string, table []byte, write bool) {
+	if write {
+		if err := os.WriteFile(path, table, 0644); err != nil {
+			log.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, table) {
+		log.Fatalf("%s does not match ZMath output", path)
+	}
+	fmt.Printf("%x  %s\n", sha256.Sum256(table), path)
+}
+
+func main() {
+	bin := flag.String("zmath", "zmath", "ZMath Code executable")
+	write := flag.Bool("write", false, "regenerate scrubber and Mind tables")
+	flag.Parse()
+	fields := generate(*bin, "codebooks.zm")
 	table := make([]byte, count*2)
 	var tally [2][256]int
 	for w, f := range fields {
@@ -61,17 +80,31 @@ func main() {
 			}
 		}
 	}
-	for _, app := range []string{"zchip-auto", "zchip-server"} {
-		path := filepath.Join(app, "codebooks.lut")
-		if *write {
-			if err := os.WriteFile(path, table, 0644); err != nil {
-				log.Fatal(err)
-			}
+	mind := make([]byte, count)
+	var clean [32]int
+	for w, field := range generate(*bin, "mind.zm") {
+		v, err := strconv.ParseUint(string(field), 10, 8)
+		if err != nil {
+			log.Fatal(err)
 		}
-		got, err := os.ReadFile(path)
-		if err != nil || !bytes.Equal(got, table) {
-			log.Fatalf("%s does not match ZMath output", path)
+		tag := byte(v)
+		switch state := table[w]; {
+		case state == 0 && tag < 32:
+			clean[tag]++
+		case state == 255 && tag == 255:
+		case state >= 1 && state <= 32 && tag == 32+(state-1):
+		default:
+			log.Fatalf("Mind and V14 scrubber disagree at word %d", w)
 		}
-		fmt.Printf("%x  %s\n", sha256.Sum256(table), path)
+		mind[w] = tag
 	}
+	for _, hits := range clean {
+		if hits != 1 {
+			log.Fatal("each Mind payload must have one clean word")
+		}
+	}
+	for _, app := range []string{"zchip-auto", "zchip-server"} {
+		verify(filepath.Join(app, "codebooks.lut"), table, *write)
+	}
+	verify(filepath.Join("zchip-code", "mind14", "mind.lut"), mind, *write)
 }

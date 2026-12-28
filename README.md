@@ -22,6 +22,8 @@ The monitor, guide and CPU benchmarks work offline without an account.
 
 ### Recovery and research
 
+**[ZChip Mind guide loading](zchip-code/results/mind-decode.md)**. The new ZMath-generated decoder checks all 77 model tensors. Auto expands only the guide's token values. Two paired runs on a Windows PC each measured 416,128 fewer bytes allocated per in-memory guide load.
+
 **[Faster GGUF verification](zchip-code/results/gguf-overlap.md)**. Checking every byte of a 5.63 GB Qwen3.5 9B file took a median 21.54 seconds, down from 37.78 seconds on one Windows PC. All eight full-file hashes matched. The measurement covers offline file integrity checks.
 
 **[Try a repair in your browser](https://researchforumonline.github.io/ZChip/recovery.html)**. Change a disposable 32 MiB sample, inspect its SHA-256 and test a fault that ZChip must refuse. No personal files are opened.
