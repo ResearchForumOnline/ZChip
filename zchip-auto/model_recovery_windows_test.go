@@ -129,7 +129,14 @@ func TestWatchRoundTrip(t *testing.T) {
 func TestWatchRefusals(t *testing.T) {
 	w, m, good := testWatch(t, 2<<20+37, true)
 	writeModelFixture(t, m.path, good[:len(good)-1])
-	watchPass(t, w, false, "incomplete")
+	if r := watchPass(t, w, false, "incomplete"); !strings.Contains(r.Detail, "1 byte short") {
+		t.Fatal(r.Detail)
+	}
+	writeModelFixture(t, m.path, append(bytes.Clone(good), 1, 2, 3))
+	if r := watchPass(t, w, true, "oversized"); !strings.Contains(r.Detail, "3 bytes larger") {
+		t.Fatal(r.Detail)
+	}
+	checkModelAbsent(t, m.record, m.out, w.cache)
 	broken := bytes.Clone(good)
 	broken[25] ^= 4
 	writeModelFixture(t, m.path, broken)

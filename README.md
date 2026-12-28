@@ -20,6 +20,8 @@ The monitor, guide and CPU benchmarks work offline without an account.
 
 Auto 0.3.0 adds the **Model recovery** panel. Code, Server and the Windows developer bundle keep their previous downloads.
 
+The [Auto 0.3.1 source build](release/notes/v0.3.1.md) supports portable TalkToAi Code profiles on Windows. Use `talk-models` to compare model file sizes without starting the monitor or reading large downloads.
+
 ### Recovery and research
 
 **[Faster GGUF verification](zchip-code/results/gguf-overlap.md)**. Checking every byte of a 5.63 GB Qwen3.5 9B file took a median 21.54 seconds, down from 37.78 seconds on one Windows PC. All eight full-file hashes matched. The measurement covers offline file integrity checks.

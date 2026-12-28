@@ -21,6 +21,9 @@ func usage(out io.Writer) {
 	fmt.Fprintf(out, `ZChip %s (Auto)
 
 Usage:
+  zchip-auto talk-models [--json]
+                            Compare local model sizes in the Windows
+                            TALKTOAI_CODE_HOME profile. Read-only.
   zchip-auto model FILE.gguf
                             Check or protect a Fit 3 or Muse Q download.
                             On Windows you can also drop a model onto
@@ -91,6 +94,8 @@ func main() {
 		os.Exit(result.Code)
 	}
 	switch cmd {
+	case "talk-models":
+		os.Exit(cmdTalkModels(context.Background(), args, os.Stdout, os.Stderr))
 	case "run":
 		open := len(os.Args) == 1 && runtime.GOOS == "windows"
 		if runtime.GOOS == "windows" {

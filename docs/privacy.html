@@ -26,7 +26,7 @@
 </header>
 <main class="wrap" id="main">
 <article class="prose">
-    <p class="kicker">ZChip Auto · v0.3.0</p>
+    <p class="kicker">ZChip Auto · 0.3 series</p>
     <h1>Privacy</h1>
     <p class="lead">Auto runs on your computer. It requires no account and sends no telemetry, files, questions or results to the developer or external services.</p>
     <h2>The local monitor and guide</h2>
@@ -41,6 +41,7 @@
     <p>You can override the folder with <code>ZCHIP_DATA_DIR</code> or a configuration beside the executable. If you choose a synced location, your sync service may copy these files.</p>
     <h2>Automatic model recovery on Windows</h2>
     <p>With Auto on and the default profile in use, the app checks specific Fit 3 and Muse Q filenames in Downloads and supported TalkToAi Code model folders. It also checks two specific Qwen3.5 files in the Ollama model folder. Auto can read the local TalkToAi Code configuration for its two model folder paths and the <code>OLLAMA_MODELS</code> environment variable. It does not scan your entire drive.</p>
+    <p>Starting with 0.3.1, the Windows monitor can also use <code>TALKTOAI_CODE_HOME</code> to include a portable TalkToAi Code profile. The optional <code>talk-models</code> command checks only that profile. It compares file sizes without reading the model data or saving a recovery record. The text and JSON reports show supported filenames and lengths, with no profile paths or settings.</p>
     <p>Auto uses time since the last keyboard or pointer input, power and CPU load to schedule work. It reads local disk identifiers and recent Windows System disk retry events to defer checks on affected storage. It does not record keystrokes or pointer movements.</p>
     <p>Auto checks the complete local model against an embedded SHA-256 value. It saves a private <code>.zcr</code> recovery record next to a verified model. A successful recovery creates a separate <code>.recovered.gguf</code> file and leaves your model unchanged. For Ollama these files go in <code>ZChip Recovery</code> beside the blobs folder. These records contain information derived from the weights. Protect them like the models themselves. A folder sync service may copy them.</p>
     <p>To avoid repeat reads, Auto stores hashed identifiers, file sizes, modification times, check times, status and damage counts in its local data folder. The local monitor can show the filename and the location of a recovered copy. Turning Auto off stops the background checks. Uninstalling leaves model files and their recovery data in place. You can remove recovery records when you no longer need them.</p>

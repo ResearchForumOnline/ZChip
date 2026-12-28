@@ -19,6 +19,26 @@ On Linux x64, download [Auto](https://github.com/ResearchForumOnline/ZChip/relea
 
 ## Use the monitor
 
+### Portable TalkToAi profiles on Windows (0.3.1 source build)
+
+Set `TALKTOAI_CODE_HOME` in the process that starts Auto to include a portable TalkToAi profile in its normal model checks. Use the absolute local folder containing `config.json`. Auto also checks the usual desktop and Store profiles. An already running monitor keeps its original environment.
+
+For a read-only check of just the portable profile, run the following in PowerShell, adjusting the profile location to match your installation.
+
+```powershell
+$env:TALKTOAI_CODE_HOME = 'F:\Preview\Profile\TalkToAiCode'
+.\zchip-auto-windows-amd64.exe talk-models
+.\zchip-auto-windows-amd64.exe talk-models --json
+```
+
+The command compares local file sizes with the expected sizes for supported Fit 3 and Muse Q releases. A short file may still be downloading. A larger file may belong to a different release. A matching size alone cannot establish integrity.
+
+Auto checks the profile’s `models` folder and uses only the `model_download_root` and `qwen4_model_root` settings from `config.json`. It checks specific repository and revision layouts. It skips linked paths, network locations and unrelated folders. The command does not start a service, read model contents, verify checksums or create recovery files.
+
+JSON output includes the model basename, `bytes`, `expected_bytes` and `size_status` (`short`, `oversized` or `size_match`). Folder paths and settings stay private. Two separate copies can have the same name. `complete` indicates whether the profile could be inspected, and `contents_verified` is always false. Exit code 0 means discovery finished, even with no matches or mismatched sizes. Exit code 1 means incomplete discovery or an output error. Exit code 2 means invalid arguments.
+
+### Monitor controls
+
 - **Model recovery** shows progress and any reason a check was deferred. **Check models** requests a full pass without waiting for inactivity. The storage, power and load checks still apply. Recoverable damage creates a separate verified copy. Review its location before using it. **Off** stops background work.
 - **Check now** compares the entire managed file with its embedded original, including the header, scales and 5,623,808 weights. A repair keeps the previous file as a sibling `.bak-*` backup. Auto leaves custom weight files untouched.
 - **Ask ZChip Mind** explains the current session using local topic matching and prepared answers. Questions cannot change settings. Topic buttons also work when the model is unavailable.

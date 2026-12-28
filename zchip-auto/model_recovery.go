@@ -337,8 +337,6 @@ func (t modelTarget) result(state string) modelResult {
 		r.Detail = "Check deferred. Windows reported a recent disk retry or storage safety could not be confirmed."
 	case "space":
 		r.Detail = "Check free space. Automatic writes leave at least 5 GiB available at the start."
-	case "incomplete":
-		r.Detail = "Waiting for a complete download with the expected size."
 	case "settling":
 		r.Detail = "Waiting for the file to finish changing."
 	case "idle":
@@ -370,8 +368,19 @@ func (w *modelWatch) process(ctx context.Context, t modelTarget, last modelMemo,
 	}
 	now := w.now().UTC()
 	hasSide := f[1] != (modelStamp{})
-	if (!hasSide && f[0].Size != t.size) || (hasSide && (f[0].Size > t.size || t.size-f[0].Size > 8<<20)) {
-		return fail("incomplete")
+	// A small missing tail may be recoverable with an existing record.
+	// Waiting for more bytes cannot fix a file longer than this release.
+	switch modelSizeStatus(f[0].Size, t.size) {
+	case "oversized":
+		r := t.result("oversized")
+		r.Detail = "This file is " + modelSizeDifference(f[0].Size, t.size) + ". Check the model version and filename."
+		return r, nil
+	case "short":
+		if !hasSide || t.size-f[0].Size > 8<<20 {
+			r := t.result("incomplete")
+			r.Detail = "This file is " + modelSizeDifference(f[0].Size, t.size) + ". Let the download finish or check the model version."
+			return r, nil
+		}
 	}
 	if !manual && last.Files == f && !last.At.After(now) {
 		age := now.Sub(last.At)

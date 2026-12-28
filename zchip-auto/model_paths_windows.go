@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -165,10 +166,10 @@ func modelSystemDLL(base string) (*syscall.DLL, error) {
 	return syscall.LoadDLL(filepath.Join(syscall.UTF16ToString(buf[:n]), base))
 }
 
-type modelLocations struct{ downloads, local, home, ollama string }
+type modelLocations struct{ downloads, local, home, ollama, talkHome string }
 
 func currentModelLocations() (modelLocations, error) {
-	var loc modelLocations
+	loc := modelLocations{talkHome: os.Getenv("TALKTOAI_CODE_HOME")}
 	ole, err := modelSystemDLL("ole32.dll")
 	if err != nil {
 		return loc, errModelRoots
@@ -211,6 +212,11 @@ func currentModelLocations() (modelLocations, error) {
 // Only the two model location fields are used. Never log configuration
 // contents, accept an arbitrary filename or read a model during discovery.
 func talkModelRoots(state string) ([]string, error) {
+	// Check the original spelling before filepath.Join can remove traversal
+	// or reinterpret a drive-relative location.
+	if _, err := modelDrive(state); err != nil || len(state) == 3 {
+		return nil, errModelRoots
+	}
 	roots := []string{filepath.Join(state, "models")}
 	f, dir, err := openModelPath(filepath.Join(state, "config.json"), true)
 	if errors.Is(err, os.ErrNotExist) {
@@ -232,7 +238,8 @@ func talkModelRoots(state string) ([]string, error) {
 		Root string `json:"model_download_root"`
 		Qwen string `json:"qwen4_model_root"`
 	}
-	if json.Unmarshal(raw, &cfg) != nil {
+	// TalkToAi's desktop settings reader accepts UTF-8 with an optional BOM.
+	if json.Unmarshal(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}), &cfg) != nil {
 		return roots, errModelRoots
 	}
 	var incomplete error
@@ -300,6 +307,37 @@ func discoverModelPaths(ctx context.Context) ([]string, error) {
 		return paths, scanErr
 	}
 	return paths, err
+}
+
+// Restrict an explicit preview to one profile. In particular, do not look
+// up Downloads, Ollama or the default desktop and Store locations here.
+func discoverTalkProfile(ctx context.Context) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	home := os.Getenv("TALKTOAI_CODE_HOME")
+	if home == "" {
+		return nil, errors.New("set TALKTOAI_CODE_HOME to the local TalkToAi profile directory")
+	}
+	return discoverAtModelLocations(ctx, modelLocations{talkHome: home})
+}
+
+// Recheck all components and inspect the same attributes-only handle.
+// Do not reopen the discovered pathname with os.Stat or read model data.
+func talkModelBytes(path string) (int64, error) {
+	f, dir, err := openModelPath(path, false)
+	if err != nil {
+		return 0, errModelRoots
+	}
+	defer f.Close()
+	if dir {
+		return 0, errModelRoots
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return 0, errModelRoots
+	}
+	return info.Size(), nil
 }
 
 func discoverAtModelLocations(ctx context.Context, loc modelLocations) ([]string, error) {
@@ -370,16 +408,30 @@ func discoverAtModelLocations(ctx context.Context, loc modelLocations) ([]string
 			incomplete = errModelRoots
 		}
 	}
+	var states []string
+	if loc.talkHome != "" {
+		// The portable desktop can set this independently of Windows known
+		// folders. Apply the same drive and reparse checks to the profile.
+		if len(loc.talkHome) <= 3 {
+			incomplete = errModelRoots
+		} else if dir, err := modelIsDir(loc.talkHome); err != nil || !dir {
+			incomplete = errModelRoots
+		} else {
+			states = append(states, loc.talkHome)
+		}
+	}
 	if loc.local != "" {
 		if _, err := modelDrive(loc.local); err != nil {
-			return paths, errModelRoots
+			incomplete = errModelRoots
+		} else {
+			const storeFamily = "talktoai.TalkToAiCode-AICodingStudio_hj8h1ht46zkh6"
+			states = append(states,
+				filepath.Join(loc.local, "TalkToAiCode"),
+				filepath.Join(loc.local, "TalkToAiCodeStore"),
+				filepath.Join(loc.local, "Packages", storeFamily, "LocalCache", "Local", "TalkToAiCodeStore"))
 		}
-		const storeFamily = "talktoai.TalkToAiCode-AICodingStudio_hj8h1ht46zkh6"
-		states := []string{
-			filepath.Join(loc.local, "TalkToAiCode"),
-			filepath.Join(loc.local, "TalkToAiCodeStore"),
-			filepath.Join(loc.local, "Packages", storeFamily, "LocalCache", "Local", "TalkToAiCodeStore"),
-		}
+	}
+	if len(states) > 0 {
 		repos := []string{"SpectraMind-Q-ZChip-GGUF", "Muse-Q-ZChip-Glimmer-1.5-30B-GGUF"}
 		visited := map[string]bool{}
 		remaining := 32 // bound even a library with many revisions

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -102,6 +103,132 @@ func TestModelDiscoverySynthetic(t *testing.T) {
 	only := mockModelFile(t, filepath.Join(loc.ollama, "blobs", ollamaModelNames()[0]), nil)
 	if paths, err := discoverAtModelLocations(context.Background(), loc); err != nil || !slices.Equal(paths, []string{only}) {
 		t.Fatal(paths, err)
+	}
+}
+
+func TestTalkProfileDiscovery(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "Portable profile", "TalkToAiCode")
+	root := filepath.Join(base, "Other folder")
+	config, err := json.Marshal(map[string]string{
+		"model_download_root": root, "qwen4_model_root": root, "ignored": base,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mockModelFile(t, filepath.Join(home, "config.json"), append([]byte{0xef, 0xbb, 0xbf}, config...))
+	names := gguf.ModelNames()
+	fit := names[len(names)-1]
+	const repo = "SpectraMind-Q-ZChip-GGUF"
+	download := mockModelFile(t, filepath.Join(root, "shafire", repo, talkFitRevision, fit), []byte("synthetic fixture"))
+	embedded := mockModelFile(t, filepath.Join(home, "models", repo, talkFitRevision, fit), nil)
+	for _, unrelated := range []string{
+		filepath.Join(base, repo, talkFitRevision, fit),
+		filepath.Join(root, "nested", repo, talkFitRevision, fit),
+		filepath.Join(root, repo, "unknown revision", fit),
+		filepath.Join(home, fit), filepath.Join(root, fit),
+	} {
+		mockModelFile(t, unrelated, nil)
+	}
+	t.Setenv("TALKTOAI_CODE_HOME", home)
+	paths, err := discoverTalkProfile(context.Background())
+	if err != nil || !slices.Equal(paths, []string{embedded, download}) {
+		t.Fatalf("unexpected profile matches %v: %v", paths, err)
+	}
+	// A profile that also appears as a known folder is not counted twice.
+	loc := modelLocations{local: filepath.Dir(home), talkHome: home}
+	paths, err = discoverAtModelLocations(context.Background(), loc)
+	if err != nil || !slices.Equal(paths, []string{embedded, download}) {
+		t.Fatalf("duplicate roots %v: %v", paths, err)
+	}
+	for _, name := range paths {
+		items, err := os.ReadDir(filepath.Dir(name))
+		if err != nil || len(items) != 1 {
+			t.Fatal("discovery created a recovery file", err)
+		}
+	}
+}
+
+func TestTalkProfileRefusals(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "TalkToAiCode")
+	settings := mockModelFile(t, filepath.Join(home, "config.json"), []byte("{}"))
+	name := gguf.ModelNames()[0]
+	existing := mockModelFile(t, filepath.Join(home, "models", "Muse-Q-ZChip-Glimmer-1.5-30B-GGUF", strings.Repeat("a", 40), name), nil)
+	bad := []string{"", "relative", "C:", "C:\\", "\\\\host\\share", home + "\\..\\TalkToAiCode",
+		home + "\\.", home + "\\", home + ":stream", home + " ", settings, filepath.Join(base, "missing")}
+	link := filepath.Join(base, "linked")
+	if os.Symlink(home, link) == nil {
+		bad = append(bad, link)
+	}
+	for _, profile := range bad {
+		t.Setenv("TALKTOAI_CODE_HOME", profile)
+		if paths, err := discoverTalkProfile(context.Background()); err == nil || len(paths) != 0 {
+			t.Fatalf("invalid profile accepted: %q", profile)
+		}
+	}
+	t.Setenv("TALKTOAI_CODE_HOME", home)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := discoverTalkProfile(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal("cancelled discovery ignored cancellation", err)
+	}
+	// A bad override must not disable normal desktop discovery.
+	paths, err := discoverAtModelLocations(context.Background(), modelLocations{local: base, talkHome: "relative"})
+	if !errors.Is(err, errModelRoots) || !slices.Equal(paths, []string{existing}) {
+		t.Fatal("invalid override disrupted ordinary discovery", paths, err)
+	}
+	// A linked settings file is never followed, even with an explicit profile.
+	if err := os.Link(settings, filepath.Join(base, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if paths, err := discoverTalkProfile(context.Background()); !errors.Is(err, errModelRoots) || !slices.Equal(paths, []string{existing}) {
+		t.Fatal("linked settings were not refused", paths, err)
+	}
+}
+
+func TestTalkProfileReport(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "private-profile")
+	t.Setenv("TALKTOAI_CODE_HOME", root)
+	settings := mockModelFile(t, filepath.Join(root, "config.json"), []byte("{\"ignored\":\"private-setting\"}"))
+	name := gguf.ModelNames()[0]
+	expected, _, _ := gguf.KnownModel(name)
+	path := mockModelFile(t, filepath.Join(root, "models", "Muse-Q-ZChip-Glimmer-1.5-30B-GGUF", strings.Repeat("c", 40), name), []byte("123"))
+	var stdout, stderr bytes.Buffer
+	run := func(code int, args ...string) string {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		if got := cmdTalkModels(context.Background(), args, &stdout, &stderr); got != code {
+			t.Fatalf("expected %d got %d: %s", code, got, stderr.String())
+		}
+		if strings.Contains(stdout.String()+stderr.String(), "private-") {
+			t.Fatal("report exposed profile or settings")
+		}
+		return stdout.String()
+	}
+	text := run(0)
+	if !strings.Contains(text, "bytes short") || !strings.Contains(text, "not read or verified") {
+		t.Fatal(text)
+	}
+	var report talkModelReport
+	if err := json.Unmarshal([]byte(run(0, "--json")), &report); err != nil || !report.Complete || report.Verified ||
+		!slices.Equal(report.Models, []talkModelSize{{Name: name, Bytes: 3, Expected: expected, Status: "short"}}) {
+		t.Fatal(report, err)
+	}
+	checkModelBytes(t, path, []byte("123"))
+	checkModelAbsent(t, path+".zcr", path+".recovered.gguf")
+	// An invalid override must flag incomplete discovery without losing
+	// safe matches, leaking the config or treating them as trusted.
+	mockModelFile(t, settings, []byte("{\"model_download_root\":\"private-invalid\"}"))
+	if err := json.Unmarshal([]byte(run(1, "--json")), &report); err != nil || report.Complete || report.Verified || len(report.Models) != 1 {
+		t.Fatal(report, err)
+	}
+	if err := os.Link(path, filepath.Join(root, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := talkModelBytes(path); err == nil {
+		t.Fatal("read a file linked after discovery")
 	}
 }
 

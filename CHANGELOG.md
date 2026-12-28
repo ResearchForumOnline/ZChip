@@ -3,6 +3,14 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.1
+
+- On Windows, include an explicitly configured portable TalkToAi Code profile in regular model checks. The existing local storage, disk, power and load checks still apply.
+- Run `talk-models` or `talk-models --json` for a read-only comparison of filenames and byte counts in that profile. The report omits folder paths and settings.
+- The monitor shows how many bytes a short download lacks and flags files larger than a supported release. It can still recover a small missing tail with an existing recovery record.
+
+[Version notes](release/notes/v0.3.1.md)
+
 ## 27 December 2026 · ZChip Auto 0.3.0
 
 - Automatic recovery on Windows for 16 Fit 3 and Muse Q releases and two Qwen3.5 files. The monitor shows verification, delays and the path of any recovered copy.
