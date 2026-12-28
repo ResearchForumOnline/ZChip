@@ -6,7 +6,7 @@
 
 Study v1 · 27 December 2026 · [Paper licensed under CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-[Download the PDF](SpectraMind-Q-ZChip-Fit-3.pdf) · [10.5281/zenodo.25676708](https://doi.org/10.5281/zenodo.25676708) · [Academia.edu](https://www.academia.edu/184978476/SpectraMind_Q_ZChip_Fit_3) · [Model files](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF)
+[Compare scores and try a new test pair](https://talktoai.org/research/spectramind-q-zchip-fit-3/) · [Download the PDF](SpectraMind-Q-ZChip-Fit-3.pdf) · [10.5281/zenodo.25676708](https://doi.org/10.5281/zenodo.25676708) · [Academia.edu](https://www.academia.edu/184978476/SpectraMind_Q_ZChip_Fit_3) · [Model files](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF)
 
 ## Abstract
 
