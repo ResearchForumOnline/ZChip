@@ -6,19 +6,19 @@ It saves a verified copy and keeps your original intact. It also checks all
 5,623,808 weights in its built-in guide, ZChip Mind.
 The monitor, guide and CPU benchmarks work offline without an account.
 
-[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.2/ZChip-Auto-Setup-x64.exe) ·
-[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.2/zchip-auto-windows-amd64.exe) ·
-[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.2/zchip-auto-linux-amd64) ·
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.3/ZChip-Auto-Setup-x64.exe) ·
+[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.3/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.3/zchip-auto-linux-amd64) ·
 [Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 
-[Release notes](release/notes/v0.3.2.md) ·
-[SHA-256 checksums](release/manifests/v0.3.2-sha256.txt) ·
+[Release notes](release/notes/v0.3.3.md) ·
+[SHA-256 checksums](release/manifests/v0.3.3-sha256.txt) ·
 [Website](https://researchforumonline.github.io/ZChip/) ·
 [Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
 [Monitor screenshot](docs/monitor.png) ·
 [Watch the film](https://www.youtube.com/watch?v=8Olt3gI9McQ)
 
-[Auto 0.3.2](release/notes/v0.3.2.md) loads its built-in guide with less temporary memory. Since [0.3.1](release/notes/v0.3.1.md), Auto also supports portable TalkToAi Code profiles on Windows. Use `talk-models` to compare model file sizes without starting the monitor or reading large downloads.
+[Auto 0.3.3](release/notes/v0.3.3.md) checks CPU load before starting model checks. A busy PC gets two readings at or below 70% before work resumes. Since [0.3.1](release/notes/v0.3.1.md), Auto also supports portable TalkToAi Code profiles on Windows. Use `talk-models` to compare model file sizes without starting the monitor or reading large downloads.
 
 ### Recovery and research
 
