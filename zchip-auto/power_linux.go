@@ -56,7 +56,7 @@ func newLoadSampler() *loadSampler { return &loadSampler{} }
 func (s *loadSampler) Pct() int {
 	data, err := os.ReadFile("/proc/stat")
 	if err != nil {
-		return 0
+		return -1
 	}
 	var idle, total uint64
 	for _, line := range strings.Split(string(data), "\n") {
@@ -64,10 +64,14 @@ func (s *loadSampler) Pct() int {
 			continue
 		}
 		fields := strings.Fields(line)[1:]
-		for i, f := range fields {
+		if len(fields) < 4 {
+			return -1
+		}
+		// Linux already includes guest times in user and nice.
+		for i, f := range fields[:min(8, len(fields))] {
 			v, err := strconv.ParseUint(f, 10, 64)
-			if err != nil {
-				continue
+			if err != nil || v > ^uint64(0)-total {
+				return -1
 			}
 			total += v
 			if i == 3 || i == 4 { // idle + iowait
@@ -76,15 +80,12 @@ func (s *loadSampler) Pct() int {
 		}
 		break
 	}
-	if !s.primed || total <= s.prevTotal {
+	if !s.primed || total <= s.prevTotal || idle < s.prevIdle {
 		s.prevIdle, s.prevTotal, s.primed = idle, total, true
-		return 0
+		return -1
 	}
 	idleDelta := idle - s.prevIdle
 	totalDelta := total - s.prevTotal
 	s.prevIdle, s.prevTotal = idle, total
-	if totalDelta == 0 {
-		return 0
-	}
-	return int(100 - (100*idleDelta)/totalDelta)
+	return loadPercent(idleDelta, totalDelta)
 }

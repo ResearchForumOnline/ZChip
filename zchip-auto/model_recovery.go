@@ -150,15 +150,19 @@ func (s *Service) initRecovery() {
 	w.room = gguf.CanStage
 	w.idle = modelPCIdle
 	w.now = time.Now
-	w.pause = func() PauseReason {
-		s.mu.Lock()
-		p, load, bench := s.power, s.loadPct, s.health.Measuring
-		s.mu.Unlock()
-		if bench {
-			return PauseLoad
-		}
-		return backgroundPause(false, p, load)
+	w.pause = s.modelPause
+}
+
+// Apply the same power and load checks when accepting a manual request
+// and while scanning. A declined request leaves the automatic timer alone.
+func (s *Service) modelPause() PauseReason {
+	s.mu.Lock()
+	p, previous, load, bench := s.power, s.previousLoad, s.loadPct, s.health.Measuring
+	s.mu.Unlock()
+	if bench {
+		return PauseLoad
 	}
+	return backgroundPause(false, p, previous, load)
 }
 func (w *modelWatch) snapshot() modelReport {
 	if w == nil {
@@ -368,39 +372,51 @@ func (w *modelWatch) process(ctx context.Context, t modelTarget, last modelMemo,
 	}
 	now := w.now().UTC()
 	hasSide := f[1] != (modelStamp{})
-	// A small missing tail may be recoverable with an existing record.
-	// Waiting for more bytes cannot fix a file longer than this release.
-	switch modelSizeStatus(f[0].Size, t.size) {
-	case "oversized":
+	// ZMath sees sizes and validity intervals only. Path checks, receipt
+	// identity, recovery and independent content verification stay in Go.
+	var kind int64
+	switch last.Status {
+	case "healthy", "protected":
+		kind = 1
+	case "repaired":
+		kind = 2
+	case "collision", "untrusted", "attention", "existing":
+		kind = 3
+	}
+	age := int64(-1)
+	if last.Files == f && !last.At.IsZero() && !last.At.After(now) {
+		age = int64(now.Sub(last.At) / time.Second)
+	}
+	modified := int64(now.Sub(time.Unix(0, f[0].Modified)) / time.Second)
+	plan, err := ZMathCall("scan_plan",
+		[]int64{zmathTruth(manual), kind, age, int64(nextFullCheck / time.Second), modified},
+		[]int64{f[0].Size, t.size, f[1].Size, f[2].Size})
+	if err != nil {
+		return fail("attention")
+	}
+	switch plan {
+	case 0:
+		// Proceed to the regular checks below.
+	case 1:
 		r := t.result("oversized")
 		r.Detail = "This file is " + modelSizeDifference(f[0].Size, t.size) + ". Check the model version and filename."
 		return r, nil
-	case "short":
-		if !hasSide || t.size-f[0].Size > 8<<20 {
-			r := t.result("incomplete")
-			r.Detail = "This file is " + modelSizeDifference(f[0].Size, t.size) + ". Let the download finish or check the model version."
-			return r, nil
-		}
-	}
-	if !manual && last.Files == f && !last.At.After(now) {
-		age := now.Sub(last.At)
-		switch last.Status {
-		case "healthy", "protected", "repaired":
-			if age < nextFullCheck && hasSide && (last.Status != "repaired" || f[2].Size == t.size) {
-				r := t.result(last.Status)
-				r.Checked = last.At.Format(time.RFC3339)
-				r.RecordBytes = f[1].Size
-				r.Blocks = last.Blocks
-				return r, nil
-			}
-		case "collision", "untrusted", "attention", "existing":
-			if age < 6*time.Hour {
-				return t.result(last.Status), nil
-			}
-		}
-	}
-	if !manual && now.Sub(time.Unix(0, f[0].Modified)) < time.Minute {
+	case 2:
+		r := t.result("incomplete")
+		r.Detail = "This file is " + modelSizeDifference(f[0].Size, t.size) + ". Let the download finish or check the model version."
+		return r, nil
+	case 3:
+		r := t.result(last.Status)
+		r.Checked = last.At.Format(time.RFC3339)
+		r.RecordBytes = f[1].Size
+		r.Blocks = last.Blocks
+		return r, nil
+	case 4:
+		return t.result(last.Status), nil
+	case 5:
 		return fail("settling")
+	default:
+		return fail("attention")
 	}
 	if w.pause() != PauseNone {
 		return fail("busy")

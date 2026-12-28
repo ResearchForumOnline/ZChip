@@ -48,11 +48,15 @@ The command compares local file sizes with the expected sizes for supported Fit 
 
 Auto checks the profile’s `models` folder and uses only the `model_download_root` and `qwen4_model_root` settings from `config.json`. It checks specific repository and revision layouts. It skips linked paths, network locations and unrelated folders. The command does not start a service, read model contents, verify checksums or create recovery files.
 
-JSON output includes the model basename, `bytes`, `expected_bytes` and `size_status` (`short`, `oversized` or `size_match`). Folder paths and settings stay private. Two separate copies can have the same name. `complete` indicates whether the profile could be inspected, and `contents_verified` is always false. Exit code 0 means discovery finished, even with no matches or mismatched sizes. Exit code 1 means incomplete discovery or an output error. Exit code 2 means invalid arguments.
+JSON output includes the model basename, `bytes`, `expected_bytes` and `size_status` (`short`, `oversized`, `size_match` or `unknown`). Folder paths and settings stay private. Two separate copies can have the same name. `complete` indicates whether the profile could be inspected, and `contents_verified` is always false. Exit code 0 means discovery finished, even with no matches or mismatched sizes. Exit code 1 means incomplete discovery or an output error. Exit code 2 means invalid arguments.
 
 ### Monitor controls
 
-- **Model recovery** shows progress and any reason a check was deferred. **Check models** requests a full pass without waiting for inactivity. The storage, power and load checks still apply. Recoverable damage creates a separate verified copy. Review its location before using it. **Off** stops background work.
+On Windows, **Check models** waits for the first CPU reading. If the PC is on battery, connect AC power. After CPU usage exceeds 70%, wait for two readings at or below 70%. A missing reading pauses checks and does not count toward resuming. Manual requests bypass inactivity and saved results. The same power, disk and load checks still apply.
+
+The [ZMath scheduling program](../zmath/background.zm) is built into Auto. No separate compiler is needed. Run the downloaded executable with the `self-test` option to check the CPU and model decisions on sample data. This test does not inspect your models.
+
+- **Model recovery** shows progress and any reason a check was deferred. Recoverable damage creates a separate verified copy. Review its location before using it. **Off** stops background work.
 - **Check now** compares the entire managed file with its embedded original, including the header, scales and 5,623,808 weights. A repair keeps the previous file as a sibling `.bak-*` backup. Auto leaves custom weight files untouched.
 - **Ask ZChip Mind** explains the current session using local topic matching and prepared answers. Questions cannot change settings. Topic buttons also work when the model is unavailable.
 - **Run benchmarks** measures specific CPU tasks on this machine. The five research certificates describe other test environments. They do not predict a PC-wide speed increase.

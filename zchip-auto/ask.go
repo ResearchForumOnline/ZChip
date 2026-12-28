@@ -514,8 +514,10 @@ func explainSnapshot(s StatusSnapshot, topic, mode string) AskAnswer {
 			message = "ZChip is off. New checks, benchmarks and routing are paused. The vault remains readable."
 		case s.Pause == string(PauseBattery):
 			message = "ZChip is on. Background checks are paused on battery power."
+		case s.Pause == string(PauseUnknown):
+			message = "ZChip is waiting for a CPU reading before resuming background checks."
 		case s.Pause == string(PauseLoad):
-			message = fmt.Sprintf("ZChip is on. Background checks are paused while the system is busy. The latest load reading was %d%%.", s.LoadPct)
+			message = fmt.Sprintf("ZChip is on. Background checks resume after two CPU readings at or below 70%%. The latest reading was %d%%.", s.LoadPct)
 		default:
 			message = "ZChip is on and background checks are enabled."
 		}

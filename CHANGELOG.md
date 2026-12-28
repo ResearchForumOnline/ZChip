@@ -3,6 +3,14 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.3
+
+- Wait for reliable CPU samples and two readings at or below 70% after a busy period.
+- Keep scheduled model checks in place when a manual check has to wait.
+- Check recovery data, sizes and ages before reusing a saved model result. Exercise the bundled ZMath scheduler in `self-test`.
+
+[Release notes](release/notes/v0.3.3.md)
+
 ## ZChip Auto 0.3.2
 
 - Validate all 5,623,808 ZChip Mind weights while expanding the guide's token table in bounded blocks.

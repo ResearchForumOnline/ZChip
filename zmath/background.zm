@@ -1,0 +1,64 @@
+# ZChip Auto scheduling. Each sampling window is oldest first.
+# Return 0 for ready, 1 for switched off, 2 for battery, 3 for busy,
+# 4 for unavailable data. A single low reading cannot release a busy pause.
+fn background_pause(off: i64, samples: vec, battery: i64) -> i64:
+    if off == 1:
+        return 1
+    if battery == 1:
+        return 2
+    if off != 0 or battery != 0 or len(samples) < 1 or len(samples) > 2:
+        return 4
+    let latest = samples[len(samples) - 1]
+    if latest < 0 or latest > 100:
+        return 4
+    for i in range(len(samples)):
+        if samples[i] > 70:
+            return 3
+    return 0
+
+# Counter deltas are measured by the platform. -1 means no valid sample.
+fn load_percent(idle: i64, total: i64) -> i64:
+    if total <= 0 or idle < 0 or idle > total or total > 92233720368547758:
+        return -1
+    return 100 - (100 * idle) / total
+
+# Compare byte lengths only. The caller still checks file identities and
+# contents. A match alone never means the contents have been verified.
+fn compare_size(actual: i64, expected: i64) -> i64:
+    if actual < expected:
+        return -1
+    if actual > expected:
+        return 1
+    return 0
+
+# sizes = original, expected, sidecar, recovered copy, all in bytes.
+# 0 check normally, 1 oversized, 2 incomplete, 3 reuse a positive
+# result, 4 retain a previous warning, 5 continue waiting for writes.
+# A negative receipt age disables reuse. The host supplies it only for
+# unchanged file metadata. Ages and expiry are in whole seconds.
+fn scan_plan(sizes: vec, manual: i64, kind: i64, age: i64, expiry: i64, modified: i64) -> i64:
+    if len(sizes) != 4 or (manual != 0 and manual != 1):
+        return -1
+    for i in range(4):
+        if sizes[i] < 0:
+            return -1
+    if sizes[1] == 0:
+        return -1
+    let size = compare_size(sizes[0], sizes[1])
+    if size > 0:
+        return 1
+    if size < 0 and (sizes[2] == 0 or sizes[1] - sizes[0] > 8388608):
+        return 2
+    if manual == 1:
+        return 0
+    if age >= 0:
+        if age < expiry and sizes[2] > 0:
+            if kind == 1 and size == 0:
+                return 3
+            if kind == 2 and sizes[3] == sizes[1]:
+                return 3
+        if age < 21600 and kind == 3:
+            return 4
+    if modified < 60:
+        return 5
+    return 0

@@ -91,9 +91,10 @@ type Service struct {
 	agentModel  *MindModel
 	guide       *mindGuide
 
-	mu      sync.Mutex
-	power   PowerState
-	loadPct int
+	mu           sync.Mutex
+	power        PowerState
+	loadPct      int
+	previousLoad int
 
 	managed     bool
 	health      Health
@@ -126,6 +127,7 @@ func NewService(cfg Config) (*Service, error) {
 		health.Results = cal.Results
 	}
 	s := &Service{health: health,
+		loadPct: -1, previousLoad: -1,
 		profile: currentProfile(),
 		cfg:     cfg,
 		certs:   certs,
@@ -202,11 +204,24 @@ func (s *Service) SetOff(off bool) error {
 	return nil
 }
 
+// Preserve the last valid reading when the OS briefly cannot supply
+// a sample. A gap is neither evidence of idle time nor a new busy sample.
+func (s *Service) recordLoad(p PowerState, load int) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.loadPct >= 0 && s.loadPct <= 100 {
+		s.previousLoad = s.loadPct
+	}
+	s.power, s.loadPct = p, load
+	return s.previousLoad
+}
+
 // backgroundLoop samples power/load, maintains the pause state, and
 // runs the periodic vault scrub of the agent's weights inside the
 // idle budget. It never routes anything itself.
 func (s *Service) backgroundLoop(ctx context.Context) {
 	sampler := newLoadSampler()
+	_ = sampler.Pct() // Establish a baseline before the first two-second tick.
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	lastScrub := time.Now()
@@ -219,16 +234,15 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 			p := readPower()
 			load := sampler.Pct()
 			off := s.IsOff()
+			// Publish this tick before waking a watcher on re-enable.
+			previous := s.recordLoad(p, load)
 			if off {
 				s.models.stop()
 			} else if wasOff {
 				s.models.request(false)
 			}
 			wasOff = off
-			reason := backgroundPause(off, p, load)
-			s.mu.Lock()
-			s.power, s.loadPct = p, load
-			s.mu.Unlock()
+			reason := backgroundPause(off, p, previous, load)
 			if reason != PauseNone {
 				continue
 			}

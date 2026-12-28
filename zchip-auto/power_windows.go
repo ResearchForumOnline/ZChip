@@ -63,18 +63,15 @@ func (s *loadSampler) Pct() int {
 		uintptr(unsafe.Pointer(&user)),
 	)
 	if r == 0 {
-		return 0
+		return -1
 	}
 	i, k, u := idle.ns100(), kernel.ns100(), user.ns100()
-	if !s.primed {
+	if !s.primed || i < s.prevIdle || k < s.prevKernel || u < s.prevUser {
 		s.prevIdle, s.prevKernel, s.prevUser, s.primed = i, k, u, true
-		return 0
+		return -1
 	}
 	idleDelta := i - s.prevIdle
 	totalDelta := (k - s.prevKernel) + (u - s.prevUser)
 	s.prevIdle, s.prevKernel, s.prevUser = i, k, u
-	if totalDelta == 0 {
-		return 0
-	}
-	return int(100 - (100*idleDelta)/totalDelta)
+	return loadPercent(idleDelta, totalDelta)
 }

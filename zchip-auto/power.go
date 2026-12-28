@@ -20,21 +20,35 @@ const (
 	PauseOff     PauseReason = "off switch is off"
 	PauseBattery PauseReason = "on battery"
 	PauseLoad    PauseReason = "system under load"
+	PauseUnknown PauseReason = "waiting for a CPU reading"
 )
 
-// backgroundPause applies the section 5.4 rules to background work
-// (vault scrubbing, recalibration): pause on any battery use, and
-// pause under sustained load. The service samples load over time;
-// this function judges one sample set.
-func backgroundPause(off bool, p PowerState, loadPct int) PauseReason {
-	if off {
+// A burst over 70% pauses immediately. Resume after two normal samples,
+// so background checks do not repeatedly wake up during an interactive job.
+func backgroundPause(off bool, p PowerState, previous, current int) PauseReason {
+	reason, err := ZMathCall("background_pause", []int64{zmathTruth(off), zmathTruth(p.OnBattery)}, []int64{int64(previous), int64(current)})
+	if err != nil {
+		return PauseUnknown
+	}
+	switch reason {
+	case 0:
+		return PauseNone
+	case 1:
 		return PauseOff
-	}
-	if p.OnBattery {
+	case 2:
 		return PauseBattery
-	}
-	if loadPct > 70 {
+	case 3:
 		return PauseLoad
+	default:
+		return PauseUnknown
 	}
-	return PauseNone
+}
+
+// Missing or inconsistent CPU counters must not masquerade as an idle PC.
+func loadPercent(idle, total uint64) int {
+	pct, err := ZMathCall("load_percent", []int64{int64(idle), int64(total)})
+	if err != nil || pct < 0 || pct > 100 {
+		return -1
+	}
+	return int(pct)
 }

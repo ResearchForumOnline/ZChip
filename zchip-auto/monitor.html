@@ -543,8 +543,11 @@ function controls() {
   const s = state || {};
   const locked = !online || !!pending;
   $("powerSwitch").disabled = locked;
-  $("models").disabled=locked || !!s.off || !!s.bench_running || !!(s.model_recovery && s.model_recovery.active);
-  set("models",pending==="models" || (s.model_recovery && s.model_recovery.active)?"Checking…":"Check models");
+  const waitingForCPU = online && !s.off && (s.load_pct < 0 || s.load_pct > 100 || s.background_pause === "system under load");
+  const checkingModels = pending === "models" || !!(s.model_recovery && s.model_recovery.active);
+  const waitLabel = s.off ? "" : s.on_battery ? "Connect AC power" : s.bench_running ? "Measuring…" : waitingForCPU ? "Waiting for CPU" : "";
+  $("models").disabled = locked || !!s.off || checkingModels || !!waitLabel || !!s.background_pause;
+  set("models", checkingModels ? "Checking…" : waitLabel || "Check models");
   guideControls();
   $("check").disabled = $("bench").disabled = locked || !!s.off || !!s.check_running || !!s.bench_running;
   set("check",s.check_running || pending === "check" ? "Checking…" : "Check now");
@@ -569,7 +572,7 @@ function render(s) {
   let detail = "Local checks are on. Originals stay on this PC.";
   if (s.off) detail = "Routing and new checks are off. The vault remains readable.";
   else if (pause === "on battery") detail = "Background checks are paused until you plug in." + (s.battery_pct >= 0 ? " Battery " + count(s.battery_pct) + "%." : "");
-  else if (pause === "system under load") detail = "Background checks will resume when system load falls." + (s.load_pct >= 0 ? " Current load " + count(s.load_pct) + "%." : "");
+  else if (pause === "system under load") detail = "Background checks resume after two CPU readings at or below 70%." + (s.load_pct >= 0 ? " Current load " + count(s.load_pct) + "%." : "");
   else if (pause) detail = "Background checks paused · " + pause;
   set("powerDetail",detail);
   $("powerSwitch").setAttribute("aria-checked",String(!s.off));

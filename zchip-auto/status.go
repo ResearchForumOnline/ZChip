@@ -55,7 +55,7 @@ func (s *Service) snapshot() StatusSnapshot {
 	agent := s.agentStatus
 	managed := s.managed
 	agent.Path = s.agentPath
-	power, load := s.power, s.loadPct
+	power, previous, load := s.power, s.previousLoad, s.loadPct
 	health := s.health
 	health.Notes = append([]RepairNote(nil), health.Notes...)
 	s.mu.Unlock()
@@ -71,7 +71,7 @@ func (s *Service) snapshot() StatusSnapshot {
 		ManagedMind:      managed,
 		Off:              off,
 		SwitchWarning:    warning,
-		Pause:            string(backgroundPause(off, power, load)),
+		Pause:            string(backgroundPause(off, power, previous, load)),
 		OnBattery:        power.OnBattery,
 		BatteryPct:       power.BatteryPct,
 		LoadPct:          load,
@@ -171,7 +171,24 @@ func (s *Service) statusHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.URL.Path == "/api/models" {
-			if s.IsOff() || !s.models.request(true) {
+			if s.IsOff() {
+				http.Error(w, "Turn ZChip on to check models.", http.StatusConflict)
+				return
+			}
+			switch s.modelPause() {
+			case PauseUnknown:
+				http.Error(w, "Waiting for a CPU reading. The automatic check is still scheduled.", http.StatusConflict)
+				return
+			case PauseBattery:
+				http.Error(w, "Connect AC power to check models.", http.StatusConflict)
+				return
+			case PauseNone:
+				// A manual request bypasses inactivity, never power or CPU checks.
+			default:
+				http.Error(w, "Wait for benchmarks to finish and CPU use to settle before checking models.", http.StatusConflict)
+				return
+			}
+			if !s.models.request(true) {
 				http.Error(w, "Model checks are paused, unavailable or already running.", http.StatusConflict)
 				return
 			}

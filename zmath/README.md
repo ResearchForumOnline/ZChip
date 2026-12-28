@@ -101,3 +101,17 @@ are classical simulations of final measurements. No remote service,
 provider key or hardware allocation is needed.
 
 See the [verification record](VERIFICATION.md) for measured results.
+
+## ZChip Auto background checks
+
+[background.zm](background.zm) decides when to pause and when a saved model-check result is still useful. It receives CPU counters, file sizes and ages. Paths, model contents, system APIs and verification stay in Go. On Windows and Linux a missing CPU sample pauses automatic work. The generic fallback for other systems has no native CPU reader. A busy PC needs two readings at or below 70% to resume. A model with an empty recovery record cannot reuse a positive result.
+
+The generated Go module is checked in for offline builds. From the repository root, use the ZMath Code 0.1.12 source preview to regenerate it into a new file and compare it with the shipped module.
+
+~~~sh
+zmath check zmath/background.zm
+zmath emit-host zmath/background.zm -o candidate.go
+git diff --no-index zchip-auto/background_zm.go candidate.go
+cd zchip-auto
+go test ./...
+~~~

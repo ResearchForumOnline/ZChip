@@ -26,13 +26,19 @@ type talkModelReport struct {
 }
 
 func modelSizeStatus(actual, expected int64) string {
-	switch {
-	case actual < expected:
+	comparison, err := ZMathCall("compare_size", []int64{actual, expected})
+	if err != nil {
+		return "unknown"
+	}
+	switch comparison {
+	case -1:
 		return "short"
-	case actual > expected:
+	case 1:
 		return "oversized"
-	default:
+	case 0:
 		return "size_match"
+	default:
+		return "unknown"
 	}
 }
 
@@ -70,8 +76,12 @@ func cmdTalkModels(ctx context.Context, args []string, out, diag io.Writer) int 
 			report.Complete = false
 			continue
 		}
+		status := modelSizeStatus(actual, expected)
+		if status == "unknown" {
+			report.Complete = false
+		}
 		report.Models = append(report.Models, talkModelSize{
-			Name: filepath.Base(path), Bytes: actual, Expected: expected, Status: modelSizeStatus(actual, expected),
+			Name: filepath.Base(path), Bytes: actual, Expected: expected, Status: status,
 		})
 	}
 	if asJSON {

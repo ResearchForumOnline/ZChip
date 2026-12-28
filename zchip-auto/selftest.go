@@ -56,6 +56,21 @@ func runSelfTest() int {
 	defer func() { dataDirOverride = "" }()
 	dataDirOverride = stateTmp
 
+	// Exercise the same embedded scheduler shipped in the monitor.
+	t.check("ZMath CPU budget", loadPercent(29, 100) == 71 &&
+		backgroundPause(false, PowerState{}, 71, 25) == PauseLoad &&
+		backgroundPause(false, PowerState{}, 25, 70) == PauseNone &&
+		backgroundPause(false, PowerState{}, 25, -1) == PauseUnknown,
+		"wait for a valid reading and two low readings after a busy period")
+	sizes := []int64{4096, 4096, 128, 0}
+	cached, cacheErr := ZMathCall("scan_plan", []int64{0, 1, 60, 600, 60}, sizes)
+	manual, manualErr := ZMathCall("scan_plan", []int64{1, 1, 60, 600, 60}, sizes)
+	sizes[2] = 0
+	missing, missingErr := ZMathCall("scan_plan", []int64{0, 1, 60, 600, 60}, sizes)
+	t.check("ZMath model checks", cacheErr == nil && manualErr == nil && missingErr == nil &&
+		cached == 3 && manual == 0 && missing == 0,
+		"manual requests and missing recovery data bypass saved results")
+
 	// --- V14 codebook ---
 	roundTrip := true
 	for v := -16; v <= 15; v++ {
