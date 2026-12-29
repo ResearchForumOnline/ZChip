@@ -112,17 +112,23 @@ The same program reads a pair of counter snapshots from the native adapter. Wind
 
 [scan_workers.zm](scan_workers.zm) decides whether to parallelize large, uniformly packed file scans. A trial measures the same prefix in serial, parallel, parallel and serial order. Both parallel readings must save at least 20% and the four measured durations must total at most 2 ms. Any counter disagreement or invalid clock reading retains the serial result. Later calls check the cached worker count against current capacity. The scanner uses up to four workers. Go owns the bytes, goroutines and reduction. This affects file scans only.
 
-Both generated Go modules are bundled for offline builds. To verify them from the repository root with ZMath Code 0.1.12 and Python 3, run
+## GGUF model I/O
+
+[model_io.zm](model_io.zm) partitions 64 KiB blocks into balanced groups with at most 128 parity lanes of 128 blocks each. It also budgets up to 16 verified corrections for sparse damage. The Go host checks the bounds, performs file I/O, verifies SHA-256 with the standard library and keeps the streamed reconstruction path for larger repairs. Raw model data stays in the host.
+
+All three generated Go modules are bundled for offline builds. The GGUF library uses the generated program with its Go package name set to gguf. To verify them from the repository root with ZMath Code 0.1.14 and Python 3, run
 
 ~~~sh
 python zmath/check_hosts.py zmath
 go -C zchip-auto test .
 go -C zchip-server test .
+go -C zchip-code test ./gguf
 ~~~
 
-To regenerate after a source edit, use unused filenames at the repository root. Review the results, replace the matching files in `zchip-auto` and `zchip-server` and repeat the checks.
+To regenerate after a source edit, use unused filenames at the repository root. Review the results, replace the matching files in `zchip-auto`, `zchip-server` and `zchip-code/gguf` (rename the generated package from `main` to `gguf` there) and repeat the checks.
 
 ~~~sh
+zmath emit-host zmath/model_io.zm -o model_io_zm.go
 zmath emit-host zmath/background.zm -o background_zm.go
 zmath emit-host zmath/scan_workers.zm -o scan_workers_zm.go
 ~~~

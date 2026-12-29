@@ -362,6 +362,10 @@ func (p *packedFilePlan) scrubAgentWeights(path string) (VaultCounters, error) {
 	if err != nil {
 		return VaultCounters{}, err
 	}
+	return p.scrubMindSnapshot(path, data)
+}
+
+func (p *packedFilePlan) scrubMindSnapshot(path string, data []byte) (VaultCounters, error) {
 	if len(data) < 12 || string(data[:8]) != agentMagic {
 		return VaultCounters{}, fmt.Errorf("%s: not a ZCMIND14 file", path)
 	}

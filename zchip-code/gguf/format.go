@@ -37,8 +37,11 @@ func plan(n int64) (layout, error) {
 		return layout{}, fmt.Errorf("invalid model length %d (supported range 24 bytes to 4 TiB)", n)
 	}
 	blocks := ceil(n, block)
-	groups := ceil(blocks, depth*maxLanes)
-	return layout{n, blocks, ceil(blocks, groups)}, nil
+	perGroup, err := ZMathCall("blocks_per_group", []int64{n})
+	if err != nil || perGroup < 1 || perGroup > min(blocks, int64(depth*maxLanes)) {
+		return layout{}, fmt.Errorf("invalid recovery geometry for %d bytes", n)
+	}
+	return layout{n, blocks, perGroup}, nil
 }
 
 // Balance the groups so that the file tail also gets useful burst coverage.

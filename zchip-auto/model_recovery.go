@@ -127,6 +127,7 @@ type modelWatch struct {
 	room     func(string, int64, bool, int64) error
 	pause    func() PauseReason
 	idle     func() bool
+	newProbe func() func() int // Optional source for isolated CPU windows.
 	now      func() time.Time
 }
 
@@ -193,6 +194,17 @@ func (w *modelWatch) request(manual bool) bool {
 	if w.cancel != nil {
 		return false
 	}
+	// An explicit check takes priority over a queued automatic wake.
+	// The production queue holds one request. The mutex serializes senders
+	// so replacing the removed entry cannot block. Never interrupt a stage.
+	if manual && cap(w.wake) == 1 {
+		select {
+		case pending := <-w.wake:
+			w.wake <- true
+			return !pending
+		default:
+		}
+	}
 	select {
 	case w.wake <- manual:
 		return true
@@ -217,7 +229,11 @@ func (w *modelWatch) run(ctx context.Context, off func() bool) {
 		if ctx.Err() != nil {
 			return
 		}
-		if !off() {
+		// Discovery itself opens directories and queries Windows disk
+		// history. Defer it before any file I/O while the PC is in use.
+		// Keep the last report and timer. Explicit checks and in-flight
+		// scans still apply the full safety checks in process.
+		if (manual || (w.pause() == PauseNone && w.idle())) && !off() {
 			w.scan(ctx, manual, off)
 		}
 		timer.Reset(5 * time.Minute)
@@ -427,33 +443,7 @@ func (w *modelWatch) process(ctx context.Context, t modelTarget, last modelMemo,
 	if ctx.Err() != nil {
 		return fail("stopped")
 	}
-	var lastUpdate time.Time
-	job := gguf.WithProgress(ctx, func(phase string, n, total int64) {
-		tick := time.Now()
-		if n != 0 && n < total && tick.Sub(lastUpdate) < 250*time.Millisecond {
-			return
-		}
-		lastUpdate = tick
-		for {
-			paused := w.pause() != PauseNone || (!manual && !w.idle())
-			w.mu.Lock()
-			w.report.State = "checking"
-			if paused {
-				w.report.State = "paused"
-			}
-			w.report.Name, w.report.Phase = t.name, phase
-			w.report.Done, w.report.Total = n, total
-			w.mu.Unlock()
-			if !paused {
-				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(time.Second):
-			}
-		}
-	})
+	job := gguf.WithProgress(ctx, w.modelProgress(ctx, t.name, manual))
 	var result gguf.Report
 	reason := "attention"
 	if !hasSide {

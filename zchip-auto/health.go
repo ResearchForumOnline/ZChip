@@ -50,6 +50,16 @@ func managedMindPath() (string, error) {
 }
 
 func ensureMind(path string) (string, error) {
+	return ensureMindSnapshot(path, nil)
+}
+
+// For an unchanged managed file, return the exact bounded snapshot that
+// matched the embedded bytes. Repairs and first-time installs still get a
+// separate readback. A later check always opens the file again.
+func ensureMindSnapshot(path string, snapshot *[]byte) (string, error) {
+	if snapshot != nil {
+		*snapshot = nil
+	}
 	if fmt.Sprintf("%x", sha256.Sum256(stockMind)) != mindSHA {
 		return "", errors.New("embedded ZChip Mind fingerprint mismatch")
 	}
@@ -79,6 +89,9 @@ func ensureMind(path string) (string, error) {
 		return "", err
 	}
 	if bytes.Equal(current, stockMind) {
+		if snapshot != nil {
+			*snapshot = current
+		}
 		return "", nil
 	}
 	if err = replacePacked(path, st, current, stockMind); err != nil {
@@ -170,14 +183,36 @@ func (s *Service) beginJob(bench bool) bool {
 func (s *Service) finishCheck() {
 	var msg string
 	var err error
+	var snapshot []byte
 	if s.managed {
-		msg, err = ensureMind(s.agentPath)
+		msg, err = ensureMindSnapshot(s.agentPath, &snapshot)
 	}
 	var counts VaultCounters
 	var status AgentStatus
 	var model *MindModel
 	if err == nil && s.managed {
-		counts, err = ScrubAgentWeights(s.agentPath)
+		if snapshot != nil {
+			// Exact equality with the digest-checked reference verifies every
+			// byte, including the header, scales and packed words. Reuse a
+			// successful full validation of those exact bytes only. The fresh
+			// disk read and fingerprint check above are required every time.
+			s.mu.Lock()
+			known := s.verifiedMind
+			s.mu.Unlock()
+			if known == nil {
+				counts, err = localFileScans.scrubMindSnapshot(s.agentPath, snapshot)
+				if err == nil && counts.Detected == 0 && counts.Valid > 0 {
+					verified := counts
+					s.mu.Lock()
+					s.verifiedMind = &verified
+					s.mu.Unlock()
+				}
+			} else {
+				counts = *known
+			}
+		} else {
+			counts, err = ScrubAgentWeights(s.agentPath)
+		}
 		if counts.Rejected > 0 && err == nil {
 			err = errors.New("the weights have unrecoverable words. Check your original model file")
 		}

@@ -6,13 +6,13 @@ It saves a verified copy and keeps your original intact. It also checks all
 5,623,808 weights in its built-in guide, ZChip Mind.
 The monitor, guide and CPU benchmarks work offline without an account.
 
-[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.4/ZChip-Auto-Setup-x64.exe) ·
-[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.4/zchip-auto-windows-amd64.exe) ·
-[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.4/zchip-auto-linux-amd64) ·
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/ZChip-Auto-Setup-x64.exe) ·
+[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/zchip-auto-linux-amd64) ·
 [Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 
-[Release notes](release/notes/v0.3.4.md) ·
-[SHA-256 checksums](release/manifests/v0.3.4-sha256.txt) ·
+[Release notes](release/notes/v0.3.6.md) ·
+[SHA-256 checksums](release/manifests/v0.3.6-sha256.txt) ·
 [Website](https://researchforumonline.github.io/ZChip/) ·
 [Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
 [Monitor screenshot](docs/monitor.png) ·
@@ -22,7 +22,19 @@ The monitor, guide and CPU benchmarks work offline without an account.
 
 [Auto 0.3.3](release/notes/v0.3.3.md) checks CPU load before starting model checks. A busy PC gets two readings at or below 70% before work resumes. Since [0.3.1](release/notes/v0.3.1.md), Auto also supports portable TalkToAi Code profiles on Windows. Use `talk-models` to compare model file sizes without starting the monitor or reading large downloads.
 
+### Inside [Auto 0.3.6](release/notes/v0.3.6.md)
+
+Open **Ask ZChip Mind → Exact counts** to inspect ten readings with a keyboard or mouse. The monitor reports in-memory corrections separately from file restorations. During a Windows automatic model check, Auto pauses when you return to the computer or the CPU becomes busy. The current check resumes when conditions allow. Background work can take longer.
+
+### Measurements from the 0.3.5 development build
+
+* **Keep the foreground responsive.** On Windows, scheduled model discovery now waits for idle time before probing files. With an active-user signal, a repeatable test saw 135 attempted opens fall to zero. [Check the conditions](zchip-code/results/foreground.md).
+* **Answer guide questions with less computation.** ZMath Code simulates four rotating arms to lay out learned vectors in four lanes. The guide reuses each input across four scores. In two 18-round tests on one PC, median time per complete answer fell by about 30%. [Read the comparisons](zchip-code/results/guide-four-lane.md).
+* **Reuse verified work.** Repeated checks allocate less memory. Small GGUF repairs can skip reconstructing a second time. A fresh copy must still pass full SHA-256 readback. [See what improved and what varied](zchip-code/results/model-io.md).
+
 ### Recovery and research
+
+**[ZChip Mind software decoder](zchip-code/mind-zmath/)**. This opt-in diagnostic runs the bundled Mind model in software. The monitor keeps its topic-based guide. The diagnostic is separate from normal background checks.
 
 **[ZChip Mind guide loading](zchip-code/results/mind-decode.md)**. The new ZMath-generated decoder checks all 77 model tensors. Auto expands only the guide's token values. Two paired runs on a Windows PC each measured 416,128 fewer bytes allocated per in-memory guide load.
 
@@ -64,7 +76,7 @@ keeps local data and repair backups. See [privacy and local storage](docs/privac
 - **Check now** compares the entire managed file with the embedded original,
   including its header and scales. Repairs keep the previous file as a backup.
   Custom model overrides stay separate.
-- **Ask ZChip Mind** explains the current session. Choose one of eight topics or
+- **Ask ZChip Mind** explains the current session. Choose an exact count, one of eight topics or
   ask a short question. The local matcher uses the bundled model’s token
   embeddings to select a prepared explanation and fills in current readings.
   It often declines unfamiliar wording. The topic buttons work independently.
@@ -73,10 +85,10 @@ keeps local data and repair backups. See [privacy and local storage](docs/privac
   a dot product against their baselines. Auto shows both medians from 11 runs
   per method after warm-up. A file hash and a V14 scan do different work.
 
-On the [held-out question set](zchip-auto/testdata/ask-audit.txt), the model
+On the [held-out question set](zchip-auto/testdata/ask-audit.txt), the topic classifier alone
 matched 15 of 48 supported questions correctly, declined 33 and declined all
 30 unsupported questions. A word-overlap baseline matched 20 of 48 and declined
-29 of 30 unsupported questions. These results support using the topic buttons
+29 of 30 unsupported questions. This test excludes direct count requests. Use a topic or count button
 when precision matters. The guide has no general chat capability.
 
 ### Command line

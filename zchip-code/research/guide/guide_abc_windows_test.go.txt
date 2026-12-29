@@ -1,0 +1,173 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"runtime"
+	"testing"
+)
+
+var guideOrders = [...][3]int{
+	{0, 1, 2}, {2, 1, 0}, {1, 2, 0}, {0, 2, 1}, {2, 0, 1}, {1, 0, 2},
+}
+
+func guideFixture(t *testing.T) (*Service, *referenceGuide, *mindGuide, []string) {
+	t.Helper()
+	isolateDashboard(t)
+	s, err := NewService(DefaultConfig())
+	if err != nil || !s.managed || s.guide == nil {
+		t.Fatal("missing managed guide", err)
+	}
+	ref := referenceMindGuide(s.agentModel)
+	linear := newLinearGuide(s.agentModel)
+	qs := guideQueryMix(t, s.guide)
+	if ref == nil || linear == nil {
+		t.Fatal("failed to construct controls")
+	}
+	return s, ref, linear, qs
+}
+
+func compareGuideMatches(t *testing.T, a, b []guideMatch) {
+	t.Helper()
+	if len(a) != len(b) {
+		t.Fatal("length mismatch")
+	}
+	for i, x := range a {
+		if x.Topic != b[i].Topic || math.Float64bits(x.similarity) != math.Float64bits(b[i].similarity) || math.Float64bits(x.margin) != math.Float64bits(b[i].margin) {
+			t.Fatalf("decision mismatch for query %d: %+v %+v", i, x, b[i])
+		}
+	}
+}
+
+func compareGuideAnswers(t *testing.T, a, b []AskAnswer) {
+	t.Helper()
+	if len(a) != len(b) {
+		t.Fatal("length mismatch")
+	}
+	for i, q := range a {
+		if q != b[i] {
+			t.Fatalf("answer mismatch for query %d", i)
+		}
+	}
+}
+
+func guideMix(qs []string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = qs[(89*i+3)%len(qs)]
+	}
+	return out
+}
+
+func TestGeometryABC(t *testing.T) {
+	s, ref, linear, qs := guideFixture(t)
+	spiral := s.guide
+	fmt.Println("ordinary four-lane control")
+	guidesEqual(t, ref, linear, qs)
+	fmt.Println("spiral four-lane candidate")
+	guidesEqual(t, ref, spiral, qs)
+	changed, total := 0, 0
+	for i := range spiral.topics {
+		a, b := &linear.topics[i], &spiral.topics[i]
+		if a.name != b.name || a.count != b.count {
+			t.Fatal("topic mismatch")
+		}
+		for j := 0; j < a.count; j++ {
+			total++
+			for k := 0; k < mindWidth; k++ {
+				if math.Float32bits(a.tiles[j/4][k][j%4]) != math.Float32bits(b.tiles[j/4][k][j%4]) {
+					changed++
+					break
+				}
+			}
+		}
+	}
+	if changed == 0 {
+		t.Fatal("no distinct geometric ordering")
+	}
+	fmt.Println("permuted positions", changed, "of", total)
+	methods := [3]string{"scalar", "linear", "spiral"}
+	audit := qs[len(qs)-78:]
+	for _, work := range []struct {
+		name    string
+		queries []string
+		rounds  int
+	}{
+		{"mixed", guideMix(qs, len(qs)), 18},
+		{"audit", guideMix(audit, 78*8), 18},
+		{"known", guideMix(qs[:8], 512), 18},
+		{"abstain", guideMix(qs[8:23], 1024), 18},
+		{"service", guideMix(audit, 78*2), 18},
+		{"startup", nil, 12},
+	} {
+		n := len(work.queries)
+		var scores [3][]guideMatch
+		var answers [3][]AskAnswer
+		for i := 0; i < 3; i++ {
+			scores[i] = make([]guideMatch, n)
+			answers[i] = make([]AskAnswer, n)
+		}
+		runtime.GC()
+		for pair := 0; pair <= work.rounds; pair++ {
+			for _, method := range guideOrders[(pair+5)%6] {
+				if work.name == "startup" {
+					runtime.GC()
+					recordGuideSample(t, work.name, pair, methods[method], 1, func() {
+						switch method {
+						case 0:
+							ref = referenceMindGuide(s.agentModel)
+						case 1:
+							linear = newLinearGuide(s.agentModel)
+						case 2:
+							spiral = newMindGuide(s.agentModel)
+						}
+					})
+					if ref == nil || linear == nil || spiral == nil {
+						t.Fatal("missing index")
+					}
+					continue
+				}
+				g := spiral
+				if method == 1 {
+					g = linear
+				}
+				s.guide = g
+				if work.name == "service" {
+					recordGuideSample(t, work.name, pair, methods[method], n, func() {
+						if method == 0 {
+							for k, q := range work.queries {
+								answers[method][k] = s.referenceAsk(ref, q)
+							}
+						} else {
+							for k, q := range work.queries {
+								answers[method][k] = s.ask(q)
+							}
+						}
+					})
+					continue
+				}
+				recordGuideSample(t, work.name, pair, methods[method], n, func() {
+					if method == 0 {
+						for k, q := range work.queries {
+							scores[method][k] = ref.classify(q)
+						}
+					} else {
+						for k, q := range work.queries {
+							scores[method][k] = g.classify(q)
+						}
+					}
+				})
+			}
+			if work.name == "startup" {
+				continue
+			}
+			for i := 1; i < 3; i++ {
+				if work.name == "service" {
+					compareGuideAnswers(t, answers[0], answers[i])
+				} else {
+					compareGuideMatches(t, scores[0], scores[i])
+				}
+			}
+		}
+	}
+}

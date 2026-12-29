@@ -1,0 +1,26 @@
+{
+  "one": {
+    "scores": 409600,
+    "max_error": 1.0562859964480253e-06,
+    "max_diff": 0.0,
+    "changed": 0,
+    "mismatches": 0,
+    "sha": "09066705ea8d79b99ffdada2afee9610295418a108b9a61d0c80c04bde86356a"
+  },
+  "spiral": {
+    "scores": 409600,
+    "max_error": 1.0562859964480253e-06,
+    "max_diff": 0.0,
+    "changed": 0,
+    "mismatches": 0,
+    "sha": "09066705ea8d79b99ffdada2afee9610295418a108b9a61d0c80c04bde86356a"
+  },
+  "spiral_h": {
+    "scores": 409600,
+    "max_error": 1.0562859964480253e-06,
+    "max_diff": 9.5367431640625e-07,
+    "changed": 74172,
+    "mismatches": 0,
+    "sha": "e3b8947387b237260f3e9d8313eb15d8d37e5e60666c31013ab5aab096baf114"
+  }
+}

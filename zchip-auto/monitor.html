@@ -129,9 +129,15 @@ h2 .badge {margin-left:6px}
 .badge.bad {background:#392335;border-color:#75405a;color:var(--red)}
 .guide {background:linear-gradient(132deg,#1b193e,#11132d 70%);border-color:#423d70}
 .guide>p {margin-top:6px;font-size:14px}
-#topics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-block:16px}
-#topics button {padding:4px 3px;border-radius:8px;font-size:13px;min-height:36px;color:#d9d6ff;background:#191935;border-color:#3e3b65}
-#topics button:enabled:hover,#topics button.active {color:#fff;border-color:#9591fa;background:#302b5a}
+#topics,#counterList {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:16px 12px}
+#counterList {grid-template-columns:repeat(2,minmax(0,1fr));margin-block:2px 10px}
+#counterPicker {border-block:1px solid #393660;margin-bottom:16px}
+#counterPicker summary {font-size:14px}
+#counterPicker summary small {font-weight:400;margin-left:6px}
+.guide [data-topic] {white-space:normal;padding:4px 3px;border-radius:8px;font-size:13px;min-height:36px;color:#d9d6ff;background:#191935;border-color:#3e3b65}
+.guide [data-topic]:enabled:hover,.guide [data-topic][aria-current] {color:#fff;border-color:#9591fa;background:#302b5a}
+.guide [data-topic]:focus-visible {outline-offset:1px}
+.guide [aria-disabled="true"] {cursor:progress}
 #askForm {display:flex;gap:8px}
 #question {min-width:0;flex:1 1 0;border:1px solid #4d4979;background:#0c0c24;color:var(--text);border-radius:10px;padding:9px 12px;font:inherit}
 #question::placeholder {color:#aaa9cb}
@@ -163,7 +169,7 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
   .brand img {width:38px;height:38px}
   .metrics dt {font-size:12px}
   #question {font-size:16px}
-  #topics button {min-height:44px}
+  .guide [data-topic] {min-height:44px}
 }
 @media(max-width:404px) {
   #topics {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -259,8 +265,8 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
     </section>
     <section class="panel guide" aria-labelledby="guideTitle">
       <div class="row"><h2 id="guideTitle">Ask ZChip Mind</h2><span class="badge">On device</span></div>
-      <p>Choose a topic or ask about this session.</p>
-      <div id="topics" aria-label="Question topics">
+      <p>Choose a topic, look up a count or ask about this session.</p>
+      <div id="topics" role="group" aria-label="Question topics">
         <button type="button" data-topic="status" disabled>Status</button>
         <button type="button" data-topic="integrity" disabled>Integrity</button>
         <button type="button" data-topic="repair" disabled>Repair</button>
@@ -270,11 +276,26 @@ body.busy .hero::before {background-size:200% 100%;animation:scan 1.8s linear in
         <button type="button" data-topic="privacy" disabled>Privacy</button>
         <button type="button" data-topic="mind" disabled>Mind</button>
       </div>
+      <details id="counterPicker">
+        <summary>Exact counts <small>10 readings</small></summary>
+        <div id="counterList" role="group" aria-label="Read a count from this monitor">
+          <button type="button" data-topic="words checked" disabled>Words checked</button>
+          <button type="button" data-topic="valid words" disabled>Valid words</button>
+          <button type="button" data-topic="words damaged" disabled>Words damaged</button>
+          <button type="button" data-topic="words recovered" disabled>Words recovered</button>
+          <button type="button" data-topic="words rejected" disabled>Words rejected</button>
+          <button type="button" data-topic="routing decisions" disabled>Routing decisions</button>
+          <button type="button" data-topic="routed decisions" disabled>Routed decisions</button>
+          <button type="button" data-topic="default path uses" disabled>Default path uses</button>
+          <button type="button" data-topic="valid certificates" disabled>Valid certificates</button>
+          <button type="button" data-topic="model values" disabled>Model values</button>
+        </div>
+      </details>
       <form id="askForm" autocomplete="off">
         <input id="question" aria-label="Question about this session" placeholder="Is ZChip running?" maxlength="180" required spellcheck="false" autocomplete="off">
         <button id="ask" disabled>Ask</button>
       </form>
-      <div class="reply" aria-live="polite">
+      <div class="reply" role="status" aria-live="polite" aria-atomic="true">
         <p id="answer">Ask about these results or choose a topic. Your questions stay on this PC.</p>
         <small id="source"></small>
       </div>
@@ -506,13 +527,25 @@ function showActivity(s) {
 let asking = false;
 const topics = Array.from(document.querySelectorAll("[data-topic]"));
 function guideControls() {
-  for (const el of topics) el.disabled = asking || !online;
-  $("ask").disabled = asking || !online || !$("question").value.trim();
+  // Preserve keyboard focus while an answer is pending. askGuide rejects duplicates.
+  for (const el of topics) {
+    el.disabled = !online;
+    el.setAttribute("aria-disabled",String(asking || !online));
+  }
+  $("ask").disabled = !online || !$("question").value.trim();
+  $("ask").setAttribute("aria-disabled",String(asking || $("ask").disabled));
   set("ask",asking ? "…" : "Ask");
+}
+function markTopic(key) {
+  for (const t of topics) {
+    if (key === t.dataset.topic) t.setAttribute("aria-current","true");
+    else t.removeAttribute("aria-current");
+  }
 }
 async function askGuide(payload) {
   if (!online || asking) return;
   asking = true;
+  markTopic("");
   guideControls();
   const request = new AbortController();
   const timeout = setTimeout(() => request.abort(),6000);
@@ -521,9 +554,11 @@ async function askGuide(payload) {
     if (r.status === 400) { set("answer","Please shorten your question to 180 bytes."); set("source",""); return; }
     if (!r.ok) throw new Error("Offline");
     const a = await r.json();
-    for (const t of topics) t.classList.toggle("active",a.topic === t.dataset.topic);
+    const key = (payload.topic || payload.question).toLowerCase().replace(/[?.!]$/,"");
+    const counter = topics.some(t => t.closest("#counterList") && t.dataset.topic === key);
+    if (a.mode !== "abstain") markTopic(counter ? key : a.topic);
     set("answer",a.answer);
-    const mode = a.mode === "mind" ? "Mind topic match" : a.mode === "rules" ? "Topic guide" : "Choose a topic above";
+    const mode = a.mode === "mind" ? "Mind topic match" : a.mode !== "rules" ? "Choose a topic or count" : counter ? "Monitor reading" : "Topic guide";
     set("source",mode + " · " + new Date().toLocaleTimeString());
   } catch {
     set("answer","No response from the local monitor. Check the connection and try again.");
@@ -558,7 +593,7 @@ function render(s) {
   if(state && (state.off!==s.off || state.health_checked_at!==s.health_checked_at || state.bench_running!==s.bench_running || state.health_error!==s.health_error) && $("source").textContent) {
     set("answer","Your status changed. Choose a topic to check the latest readings.");
     set("source","");
-    for(const t of topics)t.classList.remove("active");
+    markTopic("");
   }
   showDownloads(s);
   showIntegrity(s);

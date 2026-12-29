@@ -55,6 +55,8 @@ Use `-json` to get machine-readable results, `-progress` for per-pass byte count
 
 ## Automatic verification
 
+When a repair is requested, [ZMath Code](../zmath/model_io.zm) calculates the group sizes and how many corrections fit in the 1 MiB budget. Auto, Server and Code can retain up to 16 verified blocks from the read-only pass. After the recovery record and input have passed their checks, the app copies the source into a fresh file and applies those corrections. Larger recoverable cases use streamed reconstruction. Both paths check the complete staged copy against the expected SHA-256 and recheck the source and record before making the output available. No additional output file is opened for a healthy or unrecoverable source.
+
 For an input of at least 32 MiB on a runtime with at least two logical CPUs, one optional worker computes the whole-file digest alongside the block checks. Concurrent scans continue serially if the worker is already busy. Both paths keep the same file format and verification requirements. See the [real and synthetic file comparisons](results/gguf-overlap.md), including a single-CPU control.
 
 ## Storage and failure modes

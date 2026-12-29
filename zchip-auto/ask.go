@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 )
 
 //go:embed ask-topics.txt
@@ -16,15 +17,32 @@ var mindExamples string
 const mindWidth = 256
 
 type mindVec [mindWidth]float32
-type mindAnchor struct {
-	topic string
-	vec   mindVec
+
+// Each position in a group holds the same component of up to four
+// anchors. The guide builds these read-only rows once per topic.
+type mindTile [mindWidth][4]float32
+
+type mindTopic struct {
+	name  string
+	tiles []mindTile
+	count int
 }
+
 type mindGuide struct {
 	words   map[string]mindVec
-	anchors []mindAnchor
+	topics  []mindTopic
 	cues    map[string]map[string]bool
+	anchors map[string]*anchorScore
 }
+
+// Slots exist only for phrases in the bundled topic index. An exact
+// normalized phrase always scores the same against this immutable guide.
+// No user strings, live readings or answer text are retained.
+type anchorScore struct {
+	once  sync.Once
+	match guideMatch
+}
+
 type guideMatch struct {
 	Topic      string
 	similarity float64
@@ -50,12 +68,31 @@ func (v *mindVec) plus(x *mindVec) {
 		v[i] += x[i]
 	}
 }
-func (v *mindVec) similarity(x *mindVec) float64 {
-	var d float64
-	for i, y := range v {
-		d += float64(y) * float64(x[i])
+
+// Four independent float64 sums preserve the original component order.
+func (tile *mindTile) dots(v *mindVec) [4]float64 {
+	var a, b, c, d float64
+	for i, x := range v {
+		y := float64(x)
+		w := &tile[i]
+		a += y * float64(w[0])
+		b += y * float64(w[1])
+		c += y * float64(w[2])
+		d += y * float64(w[3])
 	}
-	return d
+	return [4]float64{a, b, c, d}
+}
+
+func (topic *mindTopic) best(v *mindVec, top float64) float64 {
+	for i := range topic.tiles {
+		scores := topic.tiles[i].dots(v)
+		for lane := 0; lane < min(4, topic.count-4*i); lane++ {
+			if scores[lane] > top {
+				top = scores[lane]
+			}
+		}
+	}
+	return top
 }
 
 // The format-1 tokenizer reserves IDs 0 and 1. Each subsequent
@@ -334,7 +371,12 @@ func newMindGuide(m *MindModel) *mindGuide {
 		}
 		ranks[p] = n
 	}
-	g := &mindGuide{words: map[string]mindVec{}, cues: map[string]map[string]bool{}}
+	slots := make([]anchorScore, strings.Count(mindExamples, "|"))
+	g := &mindGuide{
+		words:   map[string]mindVec{},
+		cues:    map[string]map[string]bool{},
+		anchors: make(map[string]*anchorScore, len(slots)),
+	}
 	addTokens := func(ws []string) bool {
 		for _, w := range ws {
 			if _, ok := g.words[w]; ok {
@@ -362,6 +404,7 @@ func newMindGuide(m *MindModel) *mindGuide {
 	for _, line := range strings.Split(strings.TrimSpace(mindExamples), "\n") {
 		parts := strings.Split(strings.TrimSpace(line), "|")
 		g.cues[parts[0]] = map[string]bool{}
+		topic := mindTopic{name: parts[0], tiles: make([]mindTile, (len(parts)+2)/4)}
 		seen := map[string]bool{}
 		for _, p := range parts[1:] {
 			ws := mindTokens(p)
@@ -373,6 +416,9 @@ func newMindGuide(m *MindModel) *mindGuide {
 				continue
 			}
 			seen[key] = true
+			if g.anchors[key] == nil {
+				g.anchors[key] = &slots[len(g.anchors)]
+			}
 			for _, w := range ws {
 				g.cues[parts[0]][w] = true
 			}
@@ -383,8 +429,30 @@ func newMindGuide(m *MindModel) *mindGuide {
 			if !ok {
 				return nil
 			}
-			g.anchors = append(g.anchors, mindAnchor{parts[0], vec})
+			tile := &topic.tiles[topic.count/4]
+			// A precomputed one-qubit simulation assigns a unique bank to
+			// each arm. Nothing is simulated or permuted during a query.
+			lane := mindSpiral[(topic.count/4)%len(mindSpiral)][topic.count%4]
+			for i, x := range vec {
+				tile[i][lane] = x
+			}
+			topic.count++
 		}
+		topic.tiles = topic.tiles[:(topic.count+3)/4]
+		if tail := topic.count % 4; tail != 0 {
+			// Pack a final partial ring into the low banks. Copy each
+			// complete row before overwriting any of its four entries.
+			last := len(topic.tiles) - 1
+			bank := mindSpiral[last%len(mindSpiral)]
+			tile := &topic.tiles[last]
+			for i, row := range tile {
+				tile[i] = [4]float32{}
+				for j := 0; j < tail; j++ {
+					tile[i][j] = row[bank[j]]
+				}
+			}
+		}
+		g.topics = append(g.topics, topic)
 	}
 	return g
 }
@@ -410,15 +478,28 @@ func (g *mindGuide) classify(q string) guideMatch {
 		return guideMatch{}
 	}
 	ws := mindQuestion(q)
+	if len(ws) == 0 {
+		return guideMatch{}
+	}
+	if slot := g.anchors[strings.Join(ws, " ")]; slot != nil {
+		// A phrase may occur in more than one topic. Score the whole
+		// index on its first use so ties and abstentions remain exact.
+		slot.once.Do(func() { slot.match = g.score(ws) })
+		return slot.match
+	}
+	return g.score(ws)
+}
+
+func (g *mindGuide) score(ws []string) guideMatch {
 	v, ok := g.pool(ws)
 	if !ok {
 		return guideMatch{}
 	}
 	byTopic := map[string]float64{}
-	for i := range g.anchors {
-		a := &g.anchors[i]
-		if d := v.similarity(&a.vec); d > byTopic[a.topic] {
-			byTopic[a.topic] = d
+	for i := range g.topics {
+		topic := &g.topics[i]
+		if best := topic.best(&v, byTopic[topic.name]); best > 0 {
+			byTopic[topic.name] = best
 		}
 	}
 	return g.pickTopic(ws, byTopic)
@@ -457,8 +538,21 @@ type AskAnswer struct {
 }
 
 func (s *Service) ask(question string) AskAnswer {
-	snap := s.snapshot()
-	if s.managed && !snap.Off && !snap.Checking && snap.Problem == "" && snap.Agent.Mode == ModeModel && snap.Agent.Rejected == 0 && snap.Agent.Recovered == 0 {
+	if reason := unsupportedScope(question); reason != "" {
+		return AskAnswer{"unknown", "abstain", reason}
+	}
+	key, requested := requestedCounter(question)
+	if requested && key == "" {
+		return AskAnswer{"unknown", "abstain", "I can’t identify one verified count. Open Exact counts or type a label such as “Words recovered”."}
+	}
+	snap := s.readStatus(false)
+	if requested {
+		if a, ok := guideCounter(&snap, key); ok {
+			return a
+		}
+		return AskAnswer{"unknown", "abstain", "That count is unavailable."}
+	}
+	if snap.ManagedMind && !snap.Off && !snap.Checking && snap.Problem == "" && snap.Agent.Mode == ModeModel && snap.Agent.Rejected == 0 && snap.Agent.Recovered == 0 {
 		if match := s.guide.classify(question); match.Topic != "" {
 			return explainSnapshot(snap, match.Topic, "mind")
 		}
@@ -469,7 +563,11 @@ func (s *Service) ask(question string) AskAnswer {
 }
 
 func (s *Service) explainTopic(topic string) AskAnswer {
-	return explainSnapshot(s.snapshot(), explicitTopic(topic), "rules")
+	snap := s.readStatus(false)
+	if a, ok := guideCounter(&snap, topic); ok {
+		return a
+	}
+	return explainSnapshot(snap, explicitTopic(topic), "rules")
 }
 
 func explicitTopic(q string) string {

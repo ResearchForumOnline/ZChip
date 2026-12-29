@@ -3,6 +3,23 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.6
+
+- Read ten exact local values with buttons or a keyboard in **Ask ZChip Mind**. Separate recovered words from file restorations. Keep estimates out of unavailable readings.
+- Reuse guide calculations within a session. Shut down the Windows tray and monitor together on a console stop.
+- On Windows, wait for idle time before automatic model discovery and pause a running automatic check when the PC becomes busy. A queued manual check has priority over a queued automatic check.
+- Include the recovery and validation changes from the 0.3.5 development build. The optional decoder example supports two independent prompts and reusing matching token prefixes in a private session.
+
+[Release notes](release/notes/v0.3.6.md)
+
+## ZChip Auto 0.3.5 development build
+
+- Check the full managed guide file against the verified original on every pass. Reuse the previous full V14 validation only for a byte-for-byte match.
+- Use ZMath Code to balance GGUF recovery groups and budget verified corrections. When at most 16 blocks need repair, copy and patch after verification. Keep the original streamed repair for larger cases.
+- Keep existing recovery files compatible. Require complete SHA-256 readback of the new file and recheck both input files before publishing it.
+
+[Release notes](release/notes/v0.3.5.md)
+
 ## ZChip Auto 0.3.4
 
 - Restart CPU sampling after a missing or inconsistent Windows or Linux reading.

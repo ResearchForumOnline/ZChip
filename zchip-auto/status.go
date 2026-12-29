@@ -44,8 +44,13 @@ type StatusSnapshot struct {
 }
 
 func (s *Service) snapshot() StatusSnapshot {
-	routed, fellBack, recent := s.router.Stats()
-	certs := s.router.records()
+	return s.readStatus(true)
+}
+
+// Guide answers use current counters, health and switch state. Only the
+// dashboard needs full decision, certificate and model inventory lists.
+func (s *Service) readStatus(details bool) StatusSnapshot {
+	routed, fellBack, recent, certs := s.router.status(details)
 	off, err := loadOff()
 	var warning string
 	if err != nil {
@@ -60,14 +65,22 @@ func (s *Service) snapshot() StatusSnapshot {
 	health.Notes = append([]RepairNote(nil), health.Notes...)
 	s.mu.Unlock()
 	var valid []Certificate
+	var models modelReport
+	if details {
+		models = s.models.snapshot()
+	}
+	count := 0
 	for _, cert := range certs.Certificates {
 		if cert.Valid() {
-			valid = append(valid, cert)
+			count++
+			if details {
+				valid = append(valid, cert)
+			}
 		}
 	}
 	return StatusSnapshot{Health: health, CertificatesList: valid,
 		Version:          AppVersion,
-		Models:           s.models.snapshot(),
+		Models:           models,
 		ManagedMind:      managed,
 		Off:              off,
 		SwitchWarning:    warning,
@@ -75,7 +88,7 @@ func (s *Service) snapshot() StatusSnapshot {
 		OnBattery:        power.OnBattery,
 		BatteryPct:       power.BatteryPct,
 		LoadPct:          load,
-		Certificates:     certs.Count(),
+		Certificates:     count,
 		CertificatesPath: certs.Path,
 		Routed:           routed,
 		FellBack:         fellBack,

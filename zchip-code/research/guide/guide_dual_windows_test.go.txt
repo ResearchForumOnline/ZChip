@@ -1,0 +1,247 @@
+package main
+
+import (
+	"fmt"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+)
+
+// Experimental split guide. Unbuffered channels ensure the helper cannot
+// accept a second query until its previous caller has read the full result.
+// Each command copies the input and receives a private score array. No
+// prompt, mutable map or caller-owned output buffer crosses the boundary.
+type splitGuide struct {
+	g       *mindGuide
+	cut     int
+	send    chan mindVec
+	receive chan [8]float64
+}
+
+func newSplitGuide(g *mindGuide) *splitGuide {
+	if len(g.topics) != 8 {
+		panic("this experiment requires the bundled eight topics")
+	}
+	e := &splitGuide{g: g, cut: 4, send: make(chan mindVec), receive: make(chan [8]float64)}
+	go func() {
+		defer close(e.receive)
+		for v := range e.send {
+			var partial [8]float64
+			for i := e.cut; i < len(e.g.topics); i++ {
+				partial[i] = e.g.topics[i].best(&v, 0)
+			}
+			e.receive <- partial
+		}
+	}()
+	return e
+}
+
+func (e *splitGuide) stop() {
+	close(e.send)
+	for range e.receive {
+	}
+}
+
+func (e *splitGuide) classify(q string) guideMatch {
+	ws := mindQuestion(q)
+	v, ok := e.g.pool(ws)
+	if !ok {
+		return guideMatch{}
+	}
+	e.send <- v
+	byTopic := map[string]float64{}
+	for i := 0; i < e.cut; i++ {
+		topic := &e.g.topics[i]
+		if d := topic.best(&v, 0); d > 0 {
+			byTopic[topic.name] = d
+		}
+	}
+	partial := <-e.receive
+	for i := e.cut; i < len(e.g.topics); i++ {
+		if partial[i] > 0 {
+			byTopic[e.g.topics[i].name] = partial[i]
+		}
+	}
+	return e.g.pickTopic(ws, byTopic)
+}
+
+// Use two independent copies of the query evaluation path over disjoint
+// ranges. Both read the same immutable index. Retain original result order.
+func dualClassify(g *mindGuide, queries []string, out []guideMatch) {
+	var wg sync.WaitGroup
+	cut := (len(queries) + 1) / 2
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i, q := range queries[cut:] {
+			out[cut+i] = g.classify(q)
+		}
+	}()
+	for i, q := range queries[:cut] {
+		out[i] = g.classify(q)
+	}
+	wg.Wait()
+}
+
+func dualAsk(s *Service, queries []string, out []AskAnswer) {
+	var wg sync.WaitGroup
+	cut := (len(queries) + 1) / 2
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i, q := range queries[cut:] {
+			out[cut+i] = s.ask(q)
+		}
+	}()
+	for i, q := range queries[:cut] {
+		out[i] = s.ask(q)
+	}
+	wg.Wait()
+}
+
+func TestSplitGuideIsolation(t *testing.T) {
+	s, ref, _, qs := guideFixture(t)
+	engine := newSplitGuide(s.guide)
+	defer engine.stop()
+	inputs := guideMix(qs, len(qs))
+	truth := make([]guideMatch, len(inputs))
+	for i, q := range inputs {
+		truth[i] = ref.classify(q)
+	}
+	var wg sync.WaitGroup
+	split := make([]guideMatch, len(inputs))
+	// Concurrent callers cannot cross signals. Interleave storage
+	// deliberately so two requests are never mistaken for one another.
+	for worker := 0; worker < 4; worker++ {
+		start := worker
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := start; i < len(inputs); i += 4 {
+				split[i] = engine.classify(inputs[i])
+			}
+		}()
+	}
+	wg.Wait()
+	compareGuideMatches(t, truth, split)
+	independent := make([]guideMatch, len(inputs))
+	dualClassify(s.guide, inputs, independent)
+	compareGuideMatches(t, truth, independent)
+	for _, n := range []int{0, 1, 2, 3, 7, 13, 33, 77} {
+		partial := make([]guideMatch, n)
+		dualClassify(s.guide, inputs[:n], partial)
+		compareGuideMatches(t, truth[:n], partial)
+	}
+	fmt.Println("exact split and independent classifications", len(inputs), "including concurrent requests")
+}
+
+func TestDualGuideThroughput(t *testing.T) {
+	s, _, _, qs := guideFixture(t)
+	engine := newSplitGuide(s.guide)
+	defer engine.stop()
+	methods := [3]string{"one", "split", "independent"}
+	fmt.Println("workers", runtime.GOMAXPROCS(0))
+	audit := qs[len(qs)-78:]
+	for _, work := range []struct {
+		name    string
+		queries []string
+	}{
+		{"mixed", guideMix(qs, len(qs))},
+		{"audit", guideMix(audit, 78*6)},
+		{"known", guideMix(qs[:8], 512)},
+		{"abstain", guideMix(qs[8:23], 1024)},
+		{"service", guideMix(audit, 78*3)},
+		{"two_queries", qs[:2]},
+		{"eight_queries", qs[:8]},
+	} {
+		n := len(work.queries)
+		var matched [3][]guideMatch
+		var answered [3][]AskAnswer
+		for i := range methods {
+			matched[i] = make([]guideMatch, n)
+			answered[i] = make([]AskAnswer, n)
+		}
+		runtime.GC()
+		for pair := 0; pair <= 12; pair++ {
+			for _, method := range guideOrders[(pair+5)%6] {
+				if work.name == "service" {
+					recordGuideSample(t, work.name, pair, methods[method], n, func() {
+						target := answered[method]
+						switch method {
+						case 0:
+							for i, q := range work.queries {
+								target[i] = s.ask(q)
+							}
+						case 1:
+							for i, q := range work.queries {
+								target[i] = s.splitAsk(engine, q)
+							}
+						case 2:
+							dualAsk(s, work.queries, target)
+						}
+					})
+				} else {
+					recordGuideSample(t, work.name, pair, methods[method], n, func() {
+						target := matched[method]
+						switch method {
+						case 0:
+							for i, q := range work.queries {
+								target[i] = s.guide.classify(q)
+							}
+						case 1:
+							for i, q := range work.queries {
+								target[i] = engine.classify(q)
+							}
+						case 2:
+							dualClassify(s.guide, work.queries, target)
+						}
+					})
+				}
+			}
+			for i := 1; i < 3; i++ {
+				if work.name == "service" {
+					compareGuideAnswers(t, answered[0], answered[i])
+				} else {
+					compareGuideMatches(t, matched[0], matched[i])
+				}
+			}
+		}
+	}
+}
+
+func TestDualGuidePaced(t *testing.T) {
+	s, _, _, qs := guideFixture(t)
+	engine := newSplitGuide(s.guide)
+	defer engine.stop()
+	audit := qs[len(qs)-78:]
+	for _, work := range []struct {
+		name    string
+		queries []string
+	}{
+		{"audit", guideMix(audit, len(audit))},
+		{"known", guideMix(qs[:8], 48)},
+	} {
+		for pair, q := range work.queries {
+			var answers [2]AskAnswer
+			var elapsed [2]time.Duration
+			for order := 0; order < 2; order++ {
+				method := (pair + order) % 2
+				// End-to-end service latency after the helper has been
+				// parked. Timing excludes the 100 ms between submissions.
+				time.Sleep(100 * time.Millisecond)
+				start := startMeasurement()
+				if method == 0 {
+					answers[0] = s.ask(q)
+				} else {
+					answers[1] = s.splitAsk(engine, q)
+				}
+				elapsed[method] = start.elapsed()
+			}
+			if answers[0] != answers[1] || elapsed[0] <= 0 || elapsed[1] <= 0 {
+				t.Fatalf("invalid paced sample %d", pair)
+			}
+			fmt.Printf("paced %s %d %d %d\n", work.name, pair+1, elapsed[0].Nanoseconds(), elapsed[1].Nanoseconds())
+		}
+	}
+}

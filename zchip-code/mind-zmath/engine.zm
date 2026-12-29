@@ -1,0 +1,173 @@
+# ZCMIND14 CPU data path for the six-layer ZChip Mind model.
+# Device ports borrow only the named arrays for the duration of a call.
+fn input_at(i: i64) -> f64:
+    return 0.0
+
+fn w(i: i64) -> f64:
+    return 1.0
+
+fn b(i: i64) -> f64:
+    return 0.0
+
+fn byte_at(i: i64) -> i64:
+    return 0
+
+fn put(i: i64, value: f64):
+    assert(i >= 0)
+
+fn scratch(i: i64) -> f64:
+    return 0.0
+
+fn write_scratch(i: i64, value: f64):
+    assert(i >= 0)
+
+# LSB first. Use the checked packed port when available. The previous
+# native ABI reads the same four alignments through the byte port.
+fn packed(i: i64) -> z5:
+    let k = i * 14 / 8
+    let skip = (i * 14) & 7
+    let word = byte_at(k) | (byte_at(k + 1) << 8)
+    if skip > 2:
+        word = word | (byte_at(k + 2) << 16)
+    return from14((word >> skip) & 16383)
+
+# This checkpoint uses offset 16. Preserve each row's scale and rounding.
+fn unpack(first: i64, count: i64, stride: i64):
+    assert(first >= 0 and count > 0 and count <= 2048 and stride > 0)
+    for j in range(count):
+        let i = first + j
+        put(i, f64(value5(packed(i)) - 16) * w(i / stride))
+
+fn embed(token: i64, pos: i64):
+    assert(token >= 0 and token < 1600 and pos >= 0 and pos < 256)
+    for j in range(256):
+        put(j, input_at(token * 256 + j) + w(pos * 256 + j))
+
+fn norm():
+    let sum = 0.0
+    for i in range(256):
+        sum += input_at(i)
+    let mean = sum / 256.0
+    let variance = 0.0
+    for i in range(256):
+        let delta = input_at(i) - mean
+        variance += delta * delta
+    let scale = 1.0 / sqrt(variance / 256.0 + 0.00001)
+    for i in range(256):
+        put(i, (input_at(i) - mean) * scale * w(i) + b(i))
+
+fn residual():
+    for i in range(256):
+        put(i, input_at(i) + w(i))
+
+fn gelu():
+    for i in range(1024):
+        let v = input_at(i)
+        put(i, 0.5 * v * (1.0 + tanh(0.7978845608028654 * (v + 0.044715 * v * v * v))))
+
+# Keep the serial version as an oracle for the register tile.
+fn serial(row: i64, rows: i64, width: i64):
+    assert(row >= 0 and rows > 0 and rows * width <= 8192 and width > 0)
+    for i in range(row, row + rows):
+        let sum = 0.0
+        let base = i * width
+        for j in range(width):
+            sum += input_at(j) * w(base + j)
+        put(i, sum + b(i))
+
+# Four independent output lanes. Broadcast one source activation to
+# four weight rows. Keep reduction order identical to serial.
+fn tile4(row: i64, rows: i64, width: i64):
+    assert(row >= 0 and rows > 0 and rows % 4 == 0 and rows * width <= 8192 and width > 0)
+    for tile in range(rows / 4):
+        let i = row + tile * 4
+        let base = i * width
+        let b1 = base + width
+        let b2 = b1 + width
+        let b3 = b2 + width
+        let s0 = 0.0
+        let s1 = 0.0
+        let s2 = 0.0
+        let s3 = 0.0
+        for j in range(width):
+            let u = input_at(j)
+            s0 += u * w(base + j)
+            s1 += u * w(b1 + j)
+            s2 += u * w(b2 + j)
+            s3 += u * w(b3 + j)
+        put(i, s0 + b(i))
+        put(i + 1, s1 + b(i + 1))
+        put(i + 2, s2 + b(i + 2))
+        put(i + 3, s3 + b(i + 3))
+
+# Simulate an ancilla Hadamard readout on two real vectors. Each pair
+# (u,v) contributes (u+v)/sqrt(2) and (u-v)/sqrt(2) to two disjoint
+# branches. We carry the unnormalized amplitudes, moving the common
+# normalization and the factor of 1/2 for the dot product to the end.
+# Equivalent to <X> on the ancilla times the squared input norm / 2.
+# This arithmetic experiment is optional. No random measurement noise.
+fn interference(row: i64, rows: i64, width: i64):
+    assert(row >= 0 and rows > 0 and rows * width <= 8192 and width > 0)
+    for i in range(row, row + rows):
+        let plus = 0.0
+        let minus = 0.0
+        let base = i * width
+        for j in range(width):
+            let x = input_at(j)
+            let y = w(base + j)
+            let a = x + y
+            let c = x - y
+            plus += a * a
+            minus += c * c
+        put(i, 0.25 * (plus - minus) + b(i))
+
+# The current key and value occupy the final two thirds of the QKV projection.
+fn cache(pos: i64):
+    assert(pos >= 0 and pos < 256)
+    for i in range(512):
+        put(pos * 512 + i, input_at(256 + i))
+
+# Stable causal attention. A scratch row is reused across all eight heads.
+fn scores(head: i64, count: i64):
+    assert(count > 0 and count <= 256 and head >= 0 and head < 8)
+    let base = head * 32
+    let peak = 0.0
+    for t in range(count):
+        let total = 0.0
+        let key = t * 512 + base
+        for i in range(32):
+            total += input_at(base + i) * w(key + i)
+        let score = total / sqrt(32.0)
+        write_scratch(t, score)
+        if t == 0 or score > peak:
+            peak = score
+    let divisor = 0.0
+    for t in range(count):
+        let e = exp(scratch(t) - peak)
+        write_scratch(t, e)
+        divisor += e
+    for t in range(count):
+        write_scratch(t, scratch(t) / divisor)
+
+fn mix(head: i64, count: i64):
+    assert(count > 0 and count <= 256 and head >= 0 and head < 8)
+    for i in range(32):
+        let channel = head * 32 + i
+        let total = 0.0
+        for t in range(count):
+            total += scratch(t) * w(t * 512 + 256 + channel)
+        put(channel, total)
+
+fn winner() -> i64:
+    let pick = 0
+    let high = input_at(0)
+    for i in range(1, 1600):
+        let v = input_at(i)
+        if v > high:
+            pick = i
+            high = v
+    return pick
+
+fn main() -> i64:
+    assert(winner() == 0)
+    return 6 * (768 * 256 + 256 * 256 + 2 * 1024 * 256) + 1600 * 256

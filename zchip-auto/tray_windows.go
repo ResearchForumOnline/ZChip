@@ -7,12 +7,9 @@ package main
 // ARCHITECTURE.md section 5.4 — auto-start's companion: the icon
 // lives in the notification area, closing windows never quits the
 // service, and Quit is an explicit menu action.
-//
-// NOTE: this file is compile-verified by cross-compilation from the
-// Linux build machine; it has not been runtime-tested on Windows
-// yet. PACKAGING.md records that honestly.
 
 import (
+	"context"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -27,6 +24,8 @@ var (
 	procCreateWindowEx   = user32.NewProc("CreateWindowExW")
 	procDefWindowProc    = user32.NewProc("DefWindowProcW")
 	procGetMessage       = user32.NewProc("GetMessageW")
+	procPostMessage      = user32.NewProc("PostMessageW")
+	procDestroyWindow    = user32.NewProc("DestroyWindow")
 	procTranslateMessage = user32.NewProc("TranslateMessage")
 	procDispatchMessage  = user32.NewProc("DispatchMessageW")
 	procPostQuitMessage  = user32.NewProc("PostQuitMessage")
@@ -118,9 +117,11 @@ type trayState struct {
 	nid  notifyIconData
 }
 
-// startTray runs the Win32 message loop on a locked OS thread. It
-// returns when the user chooses Quit from the tray menu.
-func startTray(ev TrayEvents) {
+// Quit and service cancellation both exit the loop on its owning OS thread.
+func startTray(ctx context.Context, ev TrayEvents) {
+	if ctx.Err() != nil {
+		return
+	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -167,6 +168,7 @@ func startTray(ev TrayEvents) {
 	if hwnd == 0 {
 		return
 	}
+	defer procDestroyWindow.Call(hwnd)
 	ts.hwnd = hwnd
 
 	icon, _, _ := procLoadIcon.Call(hInstance, 1)
@@ -190,8 +192,25 @@ func startTray(ev TrayEvents) {
 	}
 	procShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&ts.nid)))
 
+	runTrayLoop(ctx, hwnd)
+	procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&ts.nid)))
+}
+
+func runTrayLoop(ctx context.Context, hwnd uintptr) {
+	// Ctrl+C cancels the service without sending a tray command. Wake
+	// GetMessage once, without a polling timer or a message to another app.
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		procPostMessage.Call(hwnd, 0, 0, 0) // WM_NULL
+		close(done)
+	})
+	defer func() {
+		if !stop() {
+			<-done // Keep the window alive through the final post.
+		}
+	}()
 	var m winMsg
-	for {
+	for ctx.Err() == nil {
 		r, _, _ := procGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if r == 0 || int32(r) == -1 { // WM_QUIT or error
 			break
@@ -199,7 +218,6 @@ func startTray(ev TrayEvents) {
 		procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
 		procDispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
 	}
-	procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&ts.nid)))
 }
 
 func (ts *trayState) showMenu() {

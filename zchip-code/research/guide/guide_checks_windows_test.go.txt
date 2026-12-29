@@ -1,0 +1,172 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"sort"
+	"strings"
+	"syscall"
+	"testing"
+	"unsafe"
+)
+
+var guideCycleTime = kernel32w.NewProc("QueryProcessCycleTime")
+
+func readGuideCycles(t *testing.T) uint64 {
+	h, err := syscall.GetCurrentProcess()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cycles uint64
+	ok, _, err := guideCycleTime.Call(uintptr(h), uintptr(unsafe.Pointer(&cycles)))
+	if ok == 0 || cycles == 0 {
+		t.Fatal("cycle counter", err)
+	}
+	return cycles
+}
+
+type guidePerformance struct {
+	Cycles           uint64
+	Case             string
+	Pair             int
+	Treatment        string
+	NS, Bytes, Alloc uint64
+	N                int
+}
+
+func recordGuideSample(t *testing.T, kind string, pair int, method string, n int, workload func()) {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	c0 := readGuideCycles(t)
+	timer := startMeasurement()
+	workload()
+	elapsed := timer.elapsed()
+	cycles := readGuideCycles(t) - c0
+	runtime.ReadMemStats(&after)
+	if elapsed <= 0 {
+		t.Fatal("clock failure")
+	}
+	if pair > 0 {
+		b, _ := json.Marshal(guidePerformance{cycles, kind, pair, method, uint64(elapsed.Nanoseconds()), after.TotalAlloc - before.TotalAlloc, after.Mallocs - before.Mallocs, n})
+		fmt.Println("sample", string(b))
+	}
+}
+
+func guideQueryMix(t *testing.T, g *mindGuide) []string {
+	questions := []string{
+		"Is ZChip running right now?", "What does V14 check?", "Show me the repair log",
+		"How fast was my benchmark?", "What are the certificates?", "What does the router do?",
+		"Does ZChip use telemetry?", "Which model is loaded?", "",
+		"turn off", "run benchmarks", "delete my files", "How is the weather?",
+		"routing and privacy", "Can benchmarks detect corruption?", "What's the local time?",
+		"Pause the service please.", "start a benchmark", "how is the network speed in my city",
+		"backup" + strings.Repeat(" ", 181), "switch ZChip off", "<script>test</script>", "tell me a joke",
+	}
+	for _, s := range strings.Split(strings.TrimSpace(mindExamples), "\n") {
+		parts := strings.Split(strings.TrimSpace(s), "|")
+		questions = append(questions, parts[1:]...)
+	}
+	words := make([]string, 0, len(g.words))
+	for word := range g.words {
+		words = append(words, word)
+	}
+	sort.Strings(words)
+	for i, word := range words {
+		questions = append(questions, word, word+" "+words[(i*17+5)%len(words)])
+	}
+	audit, err := os.ReadFile(filepath.Join("testdata", "ask-audit.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := len(questions)
+	for _, s := range strings.Split(strings.TrimSpace(string(audit)), "\n") {
+		parts := strings.Split(strings.TrimSpace(s), "|")
+		questions = append(questions, parts[1:]...)
+	}
+	if len(questions)-first != 78 {
+		t.Fatal("incomplete official audit")
+	}
+	return questions
+}
+
+func guidesEqual(t *testing.T, ref *referenceGuide, new *mindGuide, questions []string) {
+	if !reflect.DeepEqual(ref.words, new.words) || !reflect.DeepEqual(ref.cues, new.cues) {
+		t.Fatal("words/cues mismatch")
+	}
+	var idx, capacity, padding int
+	var layout []int
+	type key struct {
+		topic string
+		bits  [mindWidth]uint32
+	}
+	all := map[key][]int{}
+	for i := range ref.anchors {
+		src := &ref.anchors[i]
+		k := key{topic: src.topic}
+		for j, x := range src.vec {
+			k.bits[j] = math.Float32bits(x)
+		}
+		all[k] = append(all[k], i)
+	}
+	mapping := make([]int, 0, len(ref.anchors))
+	for i := range new.topics {
+		topic := &new.topics[i]
+		layout = append(layout, topic.count)
+		capacity += cap(topic.tiles)
+		padding += len(topic.tiles)*4 - topic.count
+		for j := 0; j < topic.count; j++ {
+			k := key{topic: topic.name}
+			for c := 0; c < mindWidth; c++ {
+				k.bits[c] = math.Float32bits(topic.tiles[j/4][c][j%4])
+			}
+			hit := all[k]
+			if len(hit) == 0 {
+				t.Fatalf("invalid or missing anchor %s %d", topic.name, j)
+			}
+			mapping = append(mapping, hit[0])
+			all[k] = hit[1:]
+			idx++
+		}
+	}
+	if idx != len(ref.anchors) {
+		t.Fatal("lost anchor")
+	}
+	n, matches, known := 0, 0, 0
+	for _, q := range questions {
+		old, fresh := ref.classify(q), new.classify(q)
+		if old.Topic != fresh.Topic || math.Float64bits(old.similarity) != math.Float64bits(fresh.similarity) || math.Float64bits(old.margin) != math.Float64bits(fresh.margin) {
+			t.Fatalf("decision mismatch %q %+v %+v", q, old, fresh)
+		}
+		if old.Topic != "" {
+			matches++
+		}
+		vec, ok := ref.pool(mindQuestion(q))
+		if !ok {
+			continue
+		}
+		known++
+		idx = 0
+		for i := range new.topics {
+			topic := &new.topics[i]
+			for j := range topic.tiles {
+				values := topic.tiles[j].dots(&vec)
+				for k := 0; k < min(4, topic.count-j*4); k++ {
+					truth := vec.similarity(&ref.anchors[mapping[idx]].vec)
+					if math.Float64bits(values[k]) != math.Float64bits(truth) {
+						t.Fatalf("score mismatch %q %d", q, idx)
+					}
+					n++
+					idx++
+				}
+			}
+		}
+	}
+	oldMem := cap(ref.anchors) * int(unsafe.Sizeof(referenceAnchor{}))
+	newMem := cap(new.topics)*int(unsafe.Sizeof(mindTopic{})) + capacity*int(unsafe.Sizeof(mindTile{}))
+	fmt.Printf("validated %d questions, %d classified, %d pooled, %d exact raw scores, %d anchors %v, %d padding slots, capacity %d to %d bytes\n", len(questions), matches, known, n, len(ref.anchors), layout, padding, oldMem, newMem)
+}

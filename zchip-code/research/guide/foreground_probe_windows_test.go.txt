@@ -1,0 +1,140 @@
+//go:build windows
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+	"unsafe"
+
+	"zchip-code/gguf"
+)
+
+// Count calls just before each Win32 binding in the test build only.
+// TestForegroundProbe runs one scheduler at a time on disposable paths.
+type processIO struct {
+	Reads, Writes, Other, ReadBytes, WriteBytes, OtherBytes uint64
+}
+
+var procIO = kernel32w.NewProc("GetProcessIoCounters")
+
+func counters(t *testing.T) processIO {
+	t.Helper()
+	var c processIO
+	process, err := syscall.GetCurrentProcess()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, _, err := procIO.Call(uintptr(process), uintptr(unsafe.Pointer(&c)))
+	if ok == 0 {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestForegroundProbe(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, gguf.ModelNames()[0])
+	for _, test := range []struct {
+		Scenario            string
+		Named, Idle, Manual bool
+		Load                int
+	}{
+		{"empty_active", false, false, false, 20},
+		{"named_active", true, false, false, 20},
+		{"named_busy", true, true, false, 94},
+		{"manual_active", true, false, true, 20},
+		{"named_idle", true, true, false, 20},
+	} {
+		if test.Scenario == "named_active" {
+			if err := os.WriteFile(path, []byte("GGUF\x03"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var idleCalls, discoverCalls, guardCalls, offCalls int
+		var disk string
+		w := &modelWatch{
+			wake: make(chan bool, 2), cache: filepath.Join(dir, "probe-receipts.json"),
+			discover: func(ctx context.Context) ([]string, error) {
+				discoverCalls++
+				locations := modelLocations{downloads: dir}
+				return discoverAtModelLocations(ctx, locations)
+			},
+			lookup: targetFor, guard: func(ctx context.Context, path string) error {
+				guardCalls++
+				err := diskCheckAllowed(ctx, path)
+				switch err {
+				case nil:
+					disk = "ok"
+				case errModelRetry:
+					disk = "retry"
+				case errModelHistory:
+					disk = "unknown"
+				case errModelDisk:
+					disk = "unavailable"
+				default:
+					t.Fatal(err)
+				}
+				return err
+			},
+			room: func(string, int64, bool, int64) error { t.Fatal("no model operation expected"); return nil },
+			now:  time.Now, pause: func() PauseReason { return backgroundPause(false, PowerState{}, 20, test.Load) },
+			idle: func() bool { idleCalls++; return test.Idle },
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		w.wake <- test.Manual
+		w.wake <- true // stop after exactly one scheduler decision
+		off := func() bool {
+			if len(w.wake) == 0 {
+				cancel()
+				return true
+			}
+			offCalls++
+			return false
+		}
+		calls = nativeCalls{}
+		c := counters(t)
+		start := startMeasurement()
+		w.run(ctx, off)
+		elapsed := start.elapsed()
+		if elapsed <= 0 {
+			t.Fatal("nonpositive elapsed ticks")
+		}
+		result := counters(t)
+		native := calls
+		cancel()
+		if ctx.Err() != context.Canceled || len(w.wake) != 0 {
+			t.Fatal("probe did not finish")
+		}
+		if discoverCalls > 1 || guardCalls > 1 || (guardCalls == 1 && !test.Named) {
+			t.Fatal("unexpected fixture work")
+		}
+		if test.Manual || test.Idle && test.Load < 70 {
+			if discoverCalls != 1 || guardCalls != 1 || native.OpenPath == 0 {
+				t.Fatal("positive control skipped")
+			}
+		}
+		if _, err := os.Stat(w.cache); !os.IsNotExist(err) {
+			t.Fatal("unexpected receipt")
+		}
+		out, err := json.Marshal(struct {
+			Scenario                        string
+			NS                              int64
+			Discovery, Guards, Off, Idle    int
+			Disk                            string
+			Reads, Writes, Other, ReadBytes uint64
+			nativeCalls
+		}{test.Scenario, elapsed.Nanoseconds(), discoverCalls, guardCalls, offCalls, idleCalls, disk,
+			result.Reads - c.Reads, result.Writes - c.Writes, result.Other - c.Other, result.ReadBytes - c.ReadBytes, native})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Println("probe", string(out))
+	}
+}

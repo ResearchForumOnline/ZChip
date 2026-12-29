@@ -53,7 +53,9 @@ func testWatch(t *testing.T, n int, blob bool) (*modelWatch, modelTarget, []byte
 			}
 			return nil
 		},
-		idle: func() bool { return true }, pause: func() PauseReason { return PauseNone }, now: time.Now,
+		// The test's simulated idle PC must not depend on unrelated host load.
+		newProbe: func() func() int { return func() int { return 0 } },
+		idle:     func() bool { return true }, pause: func() PauseReason { return PauseNone }, now: time.Now,
 	}
 	return w, target, data
 }

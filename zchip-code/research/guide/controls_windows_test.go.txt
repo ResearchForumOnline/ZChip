@@ -1,0 +1,271 @@
+package main
+
+import (
+	"encoding/json"
+	"strings"
+)
+
+type referenceAnchor struct {
+	topic string
+	vec   mindVec
+}
+type referenceGuide struct {
+	words   map[string]mindVec
+	anchors []referenceAnchor
+	cues    map[string]map[string]bool
+}
+
+func (v *mindVec) similarity(x *mindVec) float64 {
+	var d float64
+	for i, y := range v {
+		d += float64(y) * float64(x[i])
+	}
+	return d
+}
+
+func (g *referenceGuide) pool(words []string) (v mindVec, ok bool) {
+	for _, w := range words {
+		x, known := g.words[w]
+		if !known {
+			return v, false
+		}
+		v.plus(&x)
+	}
+	ok = v.normalize()
+	return v, ok
+}
+
+// Only use this with the authenticated built-in model, never an operator
+// override. Decode the existing vocabulary once, not once per question.
+func referenceMindGuide(m *MindModel) *referenceGuide {
+	if m == nil || m.Status.Mode != ModeModel || m.Status.Valid != 5623808 || m.Status.Tensors != 77 || m.Status.Rejected != 0 || m.Status.Recovered != 0 || m.Status.Values != 5623808 {
+		return nil
+	}
+	var tok struct {
+		Merges [][2]int `json:"merges"`
+		Size   int      `json:"vocab_size"`
+	}
+	raw, err := json.Marshal(m.Header.Tokenizer)
+	if err != nil || json.Unmarshal(raw, &tok) != nil || tok.Size != 1600 || len(tok.Merges) != 1342 {
+		return nil
+	}
+	embeddings := m.Values["tok.weight"]
+	if len(embeddings) != 1600*mindWidth {
+		return nil
+	}
+	ranks := make(map[[2]int]int, len(tok.Merges))
+	for i, p := range tok.Merges {
+		n := 258 + i
+		if p[0] < 2 || p[1] < 2 || p[0] >= n || p[1] >= n || ranks[p] != 0 {
+			return nil
+		}
+		ranks[p] = n
+	}
+	g := &referenceGuide{words: map[string]mindVec{}, cues: map[string]map[string]bool{}}
+	addTokens := func(ws []string) bool {
+		for _, w := range ws {
+			if _, ok := g.words[w]; ok {
+				continue
+			}
+			var v mindVec
+			for _, id := range mindBPE(w, ranks) {
+				var x mindVec
+				copy(x[:], embeddings[id*mindWidth:(id+1)*mindWidth])
+				if !x.normalize() {
+					return false
+				}
+				v.plus(&x)
+			}
+			if !v.normalize() {
+				return false
+			}
+			g.words[w] = v
+		}
+		return true
+	}
+	if !addTokens(strings.Fields(mindExtras)) {
+		return nil
+	}
+	for _, line := range strings.Split(strings.TrimSpace(mindExamples), "\n") {
+		parts := strings.Split(strings.TrimSpace(line), "|")
+		g.cues[parts[0]] = map[string]bool{}
+		seen := map[string]bool{}
+		for _, p := range parts[1:] {
+			ws := mindTokens(p)
+			if len(ws) == 0 {
+				continue
+			}
+			key := strings.Join(ws, " ")
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			for _, w := range ws {
+				g.cues[parts[0]][w] = true
+			}
+			if !addTokens(ws) {
+				return nil
+			}
+			vec, ok := g.pool(ws)
+			if !ok {
+				return nil
+			}
+			g.anchors = append(g.anchors, referenceAnchor{parts[0], vec})
+		}
+	}
+	return g
+}
+
+func (g *referenceGuide) classify(q string) guideMatch {
+	if g == nil {
+		return guideMatch{}
+	}
+	ws := mindQuestion(q)
+	v, ok := g.pool(ws)
+	if !ok {
+		return guideMatch{}
+	}
+	byTopic := map[string]float64{}
+	for i := range g.anchors {
+		a := &g.anchors[i]
+		if d := v.similarity(&a.vec); d > byTopic[a.topic] {
+			byTopic[a.topic] = d
+		}
+	}
+	return g.pickTopic(ws, byTopic)
+}
+
+// A minimum similarity, separation from the runner-up and a shared
+// content word are all required. The thresholds are conservative heuristics.
+func (g *referenceGuide) pickTopic(ws []string, byTopic map[string]float64) guideMatch {
+	var top, second float64
+	var topic string
+	for key, d := range byTopic {
+		if d > top {
+			second, top, topic = top, d, key
+		} else if d > second {
+			second = d
+		}
+	}
+	overlap := false
+	for _, w := range ws {
+		if g.cues[topic][w] {
+			overlap = true
+		}
+	}
+	if !overlap || top < .64 || top-second < .095 {
+		return guideMatch{similarity: top, margin: top - second}
+	}
+	return guideMatch{topic, top, top - second}
+}
+
+func (s *Service) referenceAsk(g *referenceGuide, question string) AskAnswer {
+	snap := s.snapshot()
+	if s.managed && !snap.Off && !snap.Checking && snap.Problem == "" && snap.Agent.Mode == ModeModel && snap.Agent.Rejected == 0 && snap.Agent.Recovered == 0 {
+		if match := g.classify(question); match.Topic != "" {
+			return explainSnapshot(snap, match.Topic, "mind")
+		}
+	}
+	// When the classifier is unavailable or uncertain, only a direct,
+	// unambiguous topic name can select a rule. Never match a substring.
+	return explainSnapshot(snap, explicitTopic(question), "rules")
+}
+
+func newLinearGuide(m *MindModel) *mindGuide {
+	if m == nil || m.Status.Mode != ModeModel || m.Status.Valid != 5623808 || m.Status.Tensors != 77 || m.Status.Rejected != 0 || m.Status.Recovered != 0 || m.Status.Values != 5623808 {
+		return nil
+	}
+	var tok struct {
+		Merges [][2]int `json:"merges"`
+		Size   int      `json:"vocab_size"`
+	}
+	raw, err := json.Marshal(m.Header.Tokenizer)
+	if err != nil || json.Unmarshal(raw, &tok) != nil || tok.Size != 1600 || len(tok.Merges) != 1342 {
+		return nil
+	}
+	embeddings := m.Values["tok.weight"]
+	if len(embeddings) != 1600*mindWidth {
+		return nil
+	}
+	ranks := make(map[[2]int]int, len(tok.Merges))
+	for i, p := range tok.Merges {
+		n := 258 + i
+		if p[0] < 2 || p[1] < 2 || p[0] >= n || p[1] >= n || ranks[p] != 0 {
+			return nil
+		}
+		ranks[p] = n
+	}
+	g := &mindGuide{words: map[string]mindVec{}, cues: map[string]map[string]bool{}}
+	addTokens := func(ws []string) bool {
+		for _, w := range ws {
+			if _, ok := g.words[w]; ok {
+				continue
+			}
+			var v mindVec
+			for _, id := range mindBPE(w, ranks) {
+				var x mindVec
+				copy(x[:], embeddings[id*mindWidth:(id+1)*mindWidth])
+				if !x.normalize() {
+					return false
+				}
+				v.plus(&x)
+			}
+			if !v.normalize() {
+				return false
+			}
+			g.words[w] = v
+		}
+		return true
+	}
+	if !addTokens(strings.Fields(mindExtras)) {
+		return nil
+	}
+	for _, line := range strings.Split(strings.TrimSpace(mindExamples), "\n") {
+		parts := strings.Split(strings.TrimSpace(line), "|")
+		g.cues[parts[0]] = map[string]bool{}
+		topic := mindTopic{name: parts[0], tiles: make([]mindTile, (len(parts)+2)/4)}
+		seen := map[string]bool{}
+		for _, p := range parts[1:] {
+			ws := mindTokens(p)
+			if len(ws) == 0 {
+				continue
+			}
+			key := strings.Join(ws, " ")
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			for _, w := range ws {
+				g.cues[parts[0]][w] = true
+			}
+			if !addTokens(ws) {
+				return nil
+			}
+			vec, ok := g.pool(ws)
+			if !ok {
+				return nil
+			}
+			tile := &topic.tiles[topic.count/4]
+			lane := topic.count % 4
+			for i, x := range vec {
+				tile[i][lane] = x
+			}
+			topic.count++
+		}
+		topic.tiles = topic.tiles[:(topic.count+3)/4]
+		g.topics = append(g.topics, topic)
+	}
+	return g
+}
+
+func (s *Service) splitAsk(g *splitGuide, question string) AskAnswer {
+	snap := s.snapshot()
+	if s.managed && !snap.Off && !snap.Checking && snap.Problem == "" && snap.Agent.Mode == ModeModel && snap.Agent.Rejected == 0 && snap.Agent.Recovered == 0 {
+		if match := g.classify(question); match.Topic != "" {
+			return explainSnapshot(snap, match.Topic, "mind")
+		}
+	}
+	// When the classifier is unavailable or uncertain, only a direct,
+	// unambiguous topic name can select a rule. Never match a substring.
+	return explainSnapshot(snap, explicitTopic(question), "rules")
+}

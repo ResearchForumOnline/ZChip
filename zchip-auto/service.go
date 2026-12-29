@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -96,10 +97,11 @@ type Service struct {
 	loadPct      int
 	previousLoad int
 
-	managed     bool
-	health      Health
-	openMonitor bool
-	profile     string
+	verifiedMind *VaultCounters // Protected by mu, only for the exact verified embedded bytes.
+	managed      bool
+	health       Health
+	openMonitor  bool
+	profile      string
 }
 
 // NewService assembles the service: config, certificates, router,
@@ -216,6 +218,13 @@ func (s *Service) recordLoad(p PowerState, load int) int {
 	return s.previousLoad
 }
 
+// Check for recent user input only when the periodic scrub is due.
+// Other hosts have no input probe. Their power and CPU rules still apply.
+func (s *Service) guideCheckDue(elapsed time.Duration, idle func() bool) bool {
+	return elapsed >= time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second &&
+		(runtime.GOOS != "windows" || idle())
+}
+
 // backgroundLoop samples power/load, maintains the pause state, and
 // runs the periodic vault scrub of the agent's weights inside the
 // idle budget. It never routes anything itself.
@@ -246,7 +255,7 @@ func (s *Service) backgroundLoop(ctx context.Context) {
 			if reason != PauseNone {
 				continue
 			}
-			if time.Since(lastScrub) >= time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second && s.beginJob(false) {
+			if s.guideCheckDue(time.Since(lastScrub), modelPCIdle) && s.beginJob(false) {
 				lastScrub = time.Now()
 			}
 		}
@@ -320,13 +329,11 @@ func (s *Service) runOn(ctx context.Context, ln net.Listener) error {
 	if s.openMonitor {
 		openStatusPage("http://" + s.cfg.StatusAddr + "/")
 	}
-	startTray(TrayEvents{
+	startTray(ctx, TrayEvents{
 		OpenStatus: func() { openStatusPage("http://" + s.cfg.StatusAddr + "/") },
 		ToggleOff:  func() { s.SetOff(!s.IsOff()) },
-		Quit: func() {
-			cancel()
-		},
-		IsOff: s.IsOff,
+		Quit:       cancel,
+		IsOff:      s.IsOff,
 	})
 	// On platforms without a tray, startTray returns immediately;
 	// the service then runs until the context is cancelled (e.g.

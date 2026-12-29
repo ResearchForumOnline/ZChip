@@ -1,0 +1,16 @@
+# ZCGGUF01 partitions 64 KiB blocks among balanced groups. Each
+# group has up to 128 lanes, with at most 128 blocks per lane.
+fn blocks_per_group(bytes: i64) -> i64:
+    if bytes < 24 or bytes > 4398046511104:
+        return 0
+    let blocks = (bytes + 65535) / 65536
+    let groups = (blocks + 16383) / 16384
+    return (blocks + groups - 1) / groups
+
+# One correction per lane is recoverable. Retain no more than 1 MiB
+# and no more than the maximum possible lane count for a short model.
+# More damage falls back to streamed repair after the read-only check.
+fn repair_capacity(bytes: i64) -> i64:
+    if bytes < 24 or bytes > 4398046511104:
+        return 0
+    return min(16, (bytes + 8388607) / 8388608)

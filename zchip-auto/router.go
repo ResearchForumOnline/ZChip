@@ -164,11 +164,20 @@ func (r *Router) appendLog(d Decision) {
 
 // Stats returns routing counters and recent decisions for the
 // status page.
-func (r *Router) Stats() (routed, fellBack int64, recent []Decision) {
+func (r *Router) Stats() (int64, int64, []Decision) {
+	routed, fellBack, recent, _ := r.status(true)
+	return routed, fellBack, recent
+}
+
+// Copy counters and take the corresponding immutable certificate store
+// under the same lock. Only the full dashboard uses the decision history.
+func (r *Router) status(history bool) (routed, fellBack int64, recent []Decision, certs *CertStore) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	recent = append(recent, r.decisions...)
-	return r.routed, r.fellBack, recent
+	if history {
+		recent = append(recent, r.decisions...)
+	}
+	return r.routed, r.fellBack, recent, r.certs
 }
 
 // Reload refreshes certificates and calibration from disk (the
@@ -185,8 +194,6 @@ func (r *Router) Reload(cfg Config) error {
 	r.update(certs, cal)
 	return nil
 }
-
-func (r *Router) records() *CertStore { r.mu.Lock(); defer r.mu.Unlock(); return r.certs }
 
 func (r *Router) update(certs *CertStore, cal *Calibration) {
 	r.mu.Lock()

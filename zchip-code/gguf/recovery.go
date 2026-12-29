@@ -150,16 +150,48 @@ func Protect(ctx context.Context, model, recovery, pin string, trustLocal bool) 
 func Verify(ctx context.Context, model, recovery, pin, out string) (Report, error) {
 	// Always finish a read-only pass before allocating a potentially large
 	// output. A healthy or unrecoverable model needs no working disk space.
-	r, err := scan(ctx, model, recovery, pin, "")
+	r, err := scan(ctx, model, recovery, pin, out, false)
 	if err != nil || out == "" || r.Status != "recoverable" {
 		return r, err
 	}
-	repaired, err := scan(ctx, model, recovery, r.SHA256, out)
+	// Too many corrections to keep in the bounded in-memory plan.
+	// Preserve the original streamed reconstruction for dense damage.
+	repaired, err := scan(ctx, model, recovery, r.SHA256, out, true)
 	repaired.Pinned = r.Pinned
 	return repaired, err
 }
 
-func scan(ctx context.Context, model, recovery, pin, out string) (report Report, err error) {
+type correction struct {
+	offset int64
+	data   []byte
+}
+
+// Copy the already checked source into a fresh stage and apply only the
+// independently verified reconstructions. The entire output must still
+// pass SHA-256 readback before publication. No output is opened until the
+// read-only pass has verified the sidecar, counts and input identity.
+func copyCorrected(ctx context.Context, f *os.File, length int64, tmp *os.File, patches []correction) error {
+	source := measured(ctx, io.NewSectionReader(f, 0, length), "repair", length)
+	// Hide File.ReadFrom so the copy uses this bounded sequential buffer.
+	n, err := io.CopyBuffer(struct{ io.Writer }{tmp}, source, make([]byte, 1<<20))
+	if err != nil {
+		return err
+	}
+	if n != length {
+		return io.ErrUnexpectedEOF
+	}
+	for _, patch := range patches {
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		if _, err = tmp.WriteAt(patch.data, patch.offset); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func scan(ctx context.Context, model, recovery, pin, out string, stage bool) (report Report, err error) {
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}
@@ -191,7 +223,15 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 	}
 	var tmp *os.File
 	var staged *bufio.Writer
-	if out != "" {
+	var patches []correction
+	var patchLimit int64
+	if !stage && out != "" {
+		count, planErr := ZMathCall("repair_capacity", []int64{l.size})
+		if planErr == nil && count > 0 && count <= 16 {
+			patchLimit = count
+		}
+	}
+	if stage {
 		tmp, err = newStage(out, l.size)
 		if err != nil {
 			return Report{}, err
@@ -283,6 +323,9 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 			if !bytes.Equal(sum[:], sums[j*digest:(j+1)*digest]) || !bytes.Equal(recovered[n:], zero[n:]) {
 				return Report{}, fmt.Errorf("cannot verify reconstructed block %d", idx)
 			}
+			if tmp == nil && int64(len(patches)) < patchLimit {
+				patches = append(patches, correction{idx * block, bytes.Clone(recovered[:n])})
+			}
 			if tmp != nil {
 				if _, err = tmp.WriteAt(recovered[:n], idx*block); err != nil {
 					return Report{}, err
@@ -319,9 +362,19 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 		r.Status = "healthy"
 	case r.BlockedLanes != 0:
 		r.Status = "unrecoverable"
-	case tmp == nil:
+	case tmp == nil && (out == "" || int64(len(patches)) != r.DamagedBlocks):
 		r.Status = "recoverable"
 	default:
+		if tmp == nil {
+			tmp, err = newStage(out, l.size)
+			if err != nil {
+				return Report{}, err
+			}
+			defer discard(tmp, &err)
+			if err = copyCorrected(ctx, f, info.Size(), tmp, patches); err != nil {
+				return Report{}, err
+			}
+		}
 		if err = tmp.Sync(); err != nil {
 			return Report{}, err
 		}
@@ -336,6 +389,12 @@ func scan(ctx context.Context, model, recovery, pin, out string) (report Report,
 			return Report{}, errors.New("repaired file failed full SHA-256 readback")
 		}
 		if err = ctx.Err(); err != nil {
+			return Report{}, err
+		}
+		if err = unchanged(side, si); err != nil {
+			return Report{}, err
+		}
+		if err = unchanged(f, info); err != nil {
 			return Report{}, err
 		}
 		if err = publish(tmp, out); err != nil {

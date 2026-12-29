@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os/exec"
 	"runtime"
@@ -13,7 +14,7 @@ import (
 // live on the local status page and the CLI (zchip-auto off / on /
 // status). That is a stated limitation of the skeleton, recorded in
 // PACKAGING.md — the Windows tray is the launch target's UI.
-func startTray(ev TrayEvents) {
+func startTray(context.Context, TrayEvents) {
 	log.Printf("zchip: tray icon not available in this build on this platform; " +
 		"status page and CLI provide the same controls")
 }
