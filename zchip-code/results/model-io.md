@@ -29,15 +29,23 @@ System load varied sharply during the run. Other builds and activity were runnin
 
 ## Method and limits
 
-On 29 December 2026, Windows x64, Intel Core i5-6400, Go 1.27.5 with GOMAXPROCS=4. Both builds included the same [benchmark](../../zchip-auto/workload_bench_test.go). The baseline was [dd5e349](https://github.com/ResearchForumOnline/ZChip/commit/dd5e3493599bca6f942e1e999c31773ab126d288) and the new source was [af55447](https://github.com/ResearchForumOnline/ZChip/commit/af5544719f1a7f3f26c271e20170a5a31adb224f).
+On 29 December 2026, Windows x64, Intel Core i5-6400, Go 1.27.5 with GOMAXPROCS=4. Both builds included the same [benchmark](../../zchip-auto/workload_bench_test.go). The baseline was [dd5e349](https://github.com/ResearchForumOnline/ZChip/commit/dd5e3493599bca6f942e1e999c31773ab126d288) and the second build used the [repair control](../research/repair_control.py) described below.
 
 Each size had six consecutive pairs, alternating which build went first. Each benchmark ran in a fresh process on the same PC. The guide benchmark initialized the local service and completed an untimed full check, then timed ten calls to the method used by manual and idle checks. All 18 pairs used the same guide, with no model generation.
 
 The file benchmark generated a disposable little-endian GGUF v3 header followed by deterministic test bytes. These are synthetic integrity fixtures. They contain no trained tensors. An initial untimed protection pass created the reference record. The timed work included one healthy verification, one fresh protection and one repair of a changed first byte. Each operation ran against the same size in each build. The benchmark compared the expected input and sidecar digests, required the right statuses and damage count, and independently read and hashed the output again outside the timed region. There was no deliberate disk cache flush. Startup, model discovery and waiting for an idle computer were outside timing.
 
+## Historical builds
+
+The repair and guide measurements preceded the final 0.3.6 release. To repeat them offline, use a full Git checkout containing both [the 0.3.4 baseline](https://github.com/ResearchForumOnline/ZChip/commit/dd5e3493599bca6f942e1e999c31773ab126d288) and [the 0.3.6 release](https://github.com/ResearchForumOnline/ZChip/commit/d61ebac2a73a2140d90000e7c8d3e1c6ffea8e98). A source ZIP alone is sufficient to check the archived CSVs.
+
+The [reconstruction helper](../research/repair_control.py) extracts the baseline into a temporary directory. It copies nine files from 0.3.6 and restores the measured version string and verified snapshot field. The guide and foreground repeats also take four guide files from 0.3.6 and apply a [test-only diff](../research/guide/control-to-guide.diff) to three files. This reproduces the scheduler and four-lane guide before later monitor readings and caching changed the service workload.
+
+The helper checks all 116 repair inputs and 120 guide inputs against the historical digests before building. Each digest covers sorted relative paths with forward slashes, a zero byte after each UTF-8 path and the binary SHA-256 of that file. Inputs include source, test fixtures and embedded data. The scripts leave application source and installed copies alone. Timings will vary with load and storage.
+
 ## Repeat
 
-From a checkout containing the baseline commit, use Python 3, Git and Go. The first command verifies the CSV layout, order, counts and throughput and recomputes the summary. The second creates an isolated copy of the baseline, builds both test executables and saves fresh observations. Choose a new CSV filename and allow space for temporary files. A repeat uses the checked-out source for the new build.
+Use Python 3, Git and Go with the checkout described above. The first command verifies the CSV layout, order, counts and throughput and recomputes the summary. The second creates an isolated copy of the baseline, builds both test executables and saves fresh observations. Choose a new CSV filename and allow space for temporary files. Both builds run the same historical benchmark file.
 
 ~~~sh
 python zchip-code/research/model_io.py

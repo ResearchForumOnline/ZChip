@@ -1,0 +1,119 @@
+diff --git a/zchip-auto/ask.go b/zchip-auto/ask.go
+--- a/zchip-auto/ask.go
++++ b/zchip-auto/ask.go
+@@ -19,3 +19,9 @@ type mindVec [mindWidth]float32
+-type mindAnchor struct {
+-	topic string
+-	vec   mindVec
++
++// Each position in a group holds the same component of up to four
++// anchors. The guide builds these read-only rows once per topic.
++type mindTile [mindWidth][4]float32
++
++type mindTopic struct {
++	name  string
++	tiles []mindTile
++	count int
+@@ -22,0 +29 @@ type mindAnchor struct {
++
+@@ -24,3 +31,3 @@ type mindGuide struct {
+-	words   map[string]mindVec
+-	anchors []mindAnchor
+-	cues    map[string]map[string]bool
++	words  map[string]mindVec
++	topics []mindTopic
++	cues   map[string]map[string]bool
+@@ -53,4 +60,11 @@ func (v *mindVec) plus(x *mindVec) {
+-func (v *mindVec) similarity(x *mindVec) float64 {
+-	var d float64
+-	for i, y := range v {
+-		d += float64(y) * float64(x[i])
++
++// Four independent float64 sums preserve the original component order.
++func (tile *mindTile) dots(v *mindVec) [4]float64 {
++	var a, b, c, d float64
++	for i, x := range v {
++		y := float64(x)
++		w := &tile[i]
++		a += y * float64(w[0])
++		b += y * float64(w[1])
++		c += y * float64(w[2])
++		d += y * float64(w[3])
+@@ -58 +72,13 @@ func (v *mindVec) similarity(x *mindVec) float64 {
+-	return d
++	return [4]float64{a, b, c, d}
++}
++
++func (topic *mindTopic) best(v *mindVec, top float64) float64 {
++	for i := range topic.tiles {
++		scores := topic.tiles[i].dots(v)
++		for lane := 0; lane < min(4, topic.count-4*i); lane++ {
++			if scores[lane] > top {
++				top = scores[lane]
++			}
++		}
++	}
++	return top
+@@ -364,0 +391 @@ func newMindGuide(m *MindModel) *mindGuide {
++		topic := mindTopic{name: parts[0], tiles: make([]mindTile, (len(parts)+2)/4)}
+@@ -386 +413,22 @@ func newMindGuide(m *MindModel) *mindGuide {
+-			g.anchors = append(g.anchors, mindAnchor{parts[0], vec})
++			tile := &topic.tiles[topic.count/4]
++			// A precomputed one-qubit simulation assigns a unique bank to
++			// each arm. Nothing is simulated or permuted during a query.
++			lane := mindSpiral[(topic.count/4)%len(mindSpiral)][topic.count%4]
++			for i, x := range vec {
++				tile[i][lane] = x
++			}
++			topic.count++
++		}
++		topic.tiles = topic.tiles[:(topic.count+3)/4]
++		if tail := topic.count % 4; tail != 0 {
++			// Pack a final partial ring into the low banks. Copy each
++			// complete row before overwriting any of its four entries.
++			last := len(topic.tiles) - 1
++			bank := mindSpiral[last%len(mindSpiral)]
++			tile := &topic.tiles[last]
++			for i, row := range tile {
++				tile[i] = [4]float32{}
++				for j := 0; j < tail; j++ {
++					tile[i][j] = row[bank[j]]
++				}
++			}
+@@ -387,0 +436 @@ func newMindGuide(m *MindModel) *mindGuide {
++		g.topics = append(g.topics, topic)
+@@ -418,4 +467,4 @@ func (g *mindGuide) classify(q string) guideMatch {
+-	for i := range g.anchors {
+-		a := &g.anchors[i]
+-		if d := v.similarity(&a.vec); d > byTopic[a.topic] {
+-			byTopic[a.topic] = d
++	for i := range g.topics {
++		topic := &g.topics[i]
++		if best := topic.best(&v, byTopic[topic.name]); best > 0 {
++			byTopic[topic.name] = best
+diff --git a/zchip-auto/model_recovery.go b/zchip-auto/model_recovery.go
+--- a/zchip-auto/model_recovery.go
++++ b/zchip-auto/model_recovery.go
+@@ -220 +220,5 @@ func (w *modelWatch) run(ctx context.Context, off func() bool) {
+-		if !off() {
++		// Discovery itself opens directories and queries Windows disk
++		// history. Defer it before any file I/O while the PC is in use.
++		// Keep the last report and timer. Explicit checks and in-flight
++		// scans still apply the full safety checks in process.
++		if (manual || (w.pause() == PauseNone && w.idle())) && !off() {
+diff --git a/zchip-auto/service.go b/zchip-auto/service.go
+--- a/zchip-auto/service.go
++++ b/zchip-auto/service.go
+@@ -22,0 +23 @@ import (
++	"runtime"
+@@ -219,0 +221,7 @@ func (s *Service) recordLoad(p PowerState, load int) int {
++// Check for recent user input only when the periodic scrub is due.
++// Other hosts have no input probe. Their power and CPU rules still apply.
++func (s *Service) guideCheckDue(elapsed time.Duration, idle func() bool) bool {
++	return elapsed >= time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second &&
++		(runtime.GOOS != "windows" || idle())
++}
++
+@@ -250 +258 @@ func (s *Service) backgroundLoop(ctx context.Context) {
+-			if time.Since(lastScrub) >= time.Duration(s.cfg.ScrubIntervalSeconds)*time.Second && s.beginJob(false) {
++			if s.guideCheckDue(time.Since(lastScrub), modelPCIdle) && s.beginJob(false) {

@@ -38,7 +38,7 @@ The three-way test used one Go worker, one warm-up group and all six orders thre
 
 [Three-way samples](../research/guide/guide-three-way.csv) · [Two-worker batches](../research/guide/guide-dual.csv) · [Paced requests](../research/guide/guide-paced.csv) · [Foreground deferral](foreground.md) · [Guide checks and repair](model-io.md)
 
-Use Python 3 to verify the sample order, counts and summaries. On Windows with Go installed the second command runs the local fixtures again in a fresh directory. No downloads are needed.
+Use Python 3 to verify the sample order, counts and summaries. On Windows with Go and Git installed, use a checkout containing the [two public revisions](model-io.md#historical-builds). The second command runs the original guide and control fixtures in a fresh directory. It excludes the later counter parser and phrase cache. No downloads are needed.
 
 ~~~sh
 python zchip-code/research/guide_probes.py

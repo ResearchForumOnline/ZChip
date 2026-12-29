@@ -10,9 +10,9 @@ from statistics import median
 import subprocess
 import tempfile
 
+from repair_control import controls
+
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-SOURCE = ROOT / "zchip-auto"
 DATA = HERE / "guide"
 ORDERS = [(0, 1, 2), (2, 1, 0), (1, 2, 0), (0, 2, 1), (2, 0, 1), (1, 0, 2)]
 
@@ -32,7 +32,8 @@ def collect(directory):
     directory.mkdir()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        files = {str(SOURCE / p.stem): str(p) for p in DATA.glob("*_windows_test.go.txt")
+        source = controls(tmp, with_guide=True)[2] / "zchip-auto"
+        files = {str(source / p.stem): str(p) for p in DATA.glob("*_windows_test.go.txt")
                  if p.name != "foreground_probe_windows_test.go.txt"}
         if len(files) != 4 or any(Path(p).exists() for p in files):
             raise ValueError("Unexpected test overlay")
@@ -41,7 +42,7 @@ def collect(directory):
         env = dict(os.environ, CGO_ENABLED="0", GOMAXPROCS="1", GOWORK="off")
         exe = tmp / "guide.exe"
         subprocess.run(["go", "test", "-overlay=" + str(overlay), "-c", "-o", exe, "."],
-                       cwd=SOURCE, env=env, check=True)
+                       cwd=source, env=env, check=True)
         for label, tests, workers in [
                 ("three-way", "GeometryABC|MindGuideExactScores|MindGuidePartialTile|MindReadOnlyAnswers|"
                  "MindTopicAudit|BundledGuideMatchesFullModel", 1),
@@ -49,7 +50,7 @@ def collect(directory):
                 ("paced", "DualGuidePaced", 2)]:
             env["GOMAXPROCS"] = str(workers)
             result = subprocess.run([exe, f"-test.run=^Test({tests})$", "-test.v", "-test.timeout=300s"],
-                                    cwd=SOURCE, env=env, capture_output=True, text=True)
+                                    cwd=source, env=env, capture_output=True, text=True)
             if result.returncode:
                 raise RuntimeError(result.stdout + result.stderr)
             for line in result.stdout.splitlines():

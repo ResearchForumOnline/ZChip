@@ -4,7 +4,7 @@ Before opening model folders, the Windows scheduler checks the existing ZMath po
 
 ## Windows measurements
 
-One simulated scheduler wake used a disposable Downloads directory. The harness supplied input activity and CPU values, then called the real directory and disk-history functions. It collected no keystrokes or personal files. Six orders compared the [0.3.4 source](https://github.com/ResearchForumOnline/ZChip/commit/dd5e3493599bca6f942e1e999c31773ab126d288), the [repair update](https://github.com/ResearchForumOnline/ZChip/commit/af5544719f1a7f3f26c271e20170a5a31adb224f) and the new scheduler.
+One simulated scheduler wake used a disposable Downloads directory. The harness supplied input activity and CPU values, then called the real directory and disk-history functions. It collected no keystrokes or personal files. Six orders compared the [0.3.4 source](https://github.com/ResearchForumOnline/ZChip/commit/dd5e3493599bca6f942e1e999c31773ab126d288), the [reconstructed repair control](../research/repair_control.py) and the historical scheduler.
 
 | Scenario | 0.3.4 ms | Repair update ms | New ms | Open attempts before → after |
 | --- | ---: | ---: | ---: | ---: |
@@ -20,7 +20,7 @@ These are median scheduler times per wake on one Windows x64 PC on 29 December 2
 
 In a [repeat under load](../research/guide/repeat/foreground-pairs.csv) the same deferred cases made no model-path opens. The explicit control took 39.05 ms versus 26.36 ms for the original build, and idle took 25.12 ms versus 25.66 ms. The repeat confirms the avoided calls and shows why timings should not be generalized to other systems.
 
-Verify the [raw data](../research/guide/foreground-pairs.csv) with Python 3. The optional repeat requires Windows, Go, Git, the two baseline commits and a temporary folder on an ordinary local drive. Use a new CSV filename.
+Verify the [raw data](../research/guide/foreground-pairs.csv) with Python 3. The optional repeat requires Windows, Go, Git and a temporary folder on an ordinary local drive. Use a checkout with the [two public revisions](model-io.md#historical-builds) available locally. The repeat verifies both reconstructed controls before compiling them. Use a new CSV filename.
 
 ~~~sh
 python zchip-code/research/foreground_probes.py

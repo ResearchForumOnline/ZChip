@@ -8,12 +8,11 @@ import shutil
 from statistics import median
 import subprocess
 import tempfile
-import zipfile
+
+from repair_control import controls
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-BEFORE = "dd5e3493599bca6f942e1e999c31773ab126d288"
 GUIDE = "BenchmarkManagedGuideCheck"
 MODEL = "BenchmarkModelIntegrity/"
 OPERATIONS = (GUIDE, MODEL + "Verify", MODEL + "Protect", MODEL + "Repair")
@@ -29,16 +28,11 @@ def schedule():
 
 
 def compile_tests(tmp, env):
-    # Use an isolated archive of the fixed baseline. Only the harness is new.
-    archive = tmp / "baseline.zip"
-    subprocess.run(["git", "archive", "--format=zip", "-o", archive, BEFORE,
-                    "zchip-auto", "zchip-code"], cwd=ROOT, check=True)
-    before = tmp / "before"
-    with zipfile.ZipFile(archive) as z:
-        z.extractall(before)
+    before, after = controls(tmp)
+    # Both builds must run the exact same measured benchmark source.
     test = "zchip-auto/workload_bench_test.go"
-    shutil.copyfile(ROOT / test, before / test)
-    for path, name in ((before, "before"), (ROOT, "after")):
+    shutil.copyfile(after / test, before / test)
+    for path, name in ((before, "before"), (after, "after")):
         subprocess.run(["go", "test", "-c", "-o", tmp / (name + ".exe"), "."],
                        cwd=path / "zchip-auto", check=True, env=env)
 

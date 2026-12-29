@@ -8,13 +8,12 @@ from pathlib import Path
 from statistics import median
 import subprocess
 import tempfile
-import zipfile
+
+from repair_control import controls
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 DATA = HERE / "guide"
-BUILDS = {"release": "dd5e3493599bca6f942e1e999c31773ab126d288",
-          "core": "af5544719f1a7f3f26c271e20170a5a31adb224f", "candidate": None}
+BUILDS = ("release", "core", "candidate")
 WORK = ["empty_active", "named_active", "named_busy", "manual_active", "named_idle"]
 # Count only these direct native calls. No production file is rewritten.
 PROBES = {
@@ -27,15 +26,7 @@ PROBES = {
 }
 
 
-def compile_test(tag, rev, d, env):
-    tree = ROOT
-    if rev:
-        tree = d / tag
-        archive = d / (tag + ".zip")
-        subprocess.run(["git", "archive", "--format=zip", "-o", archive, rev, "zchip-auto", "zchip-code"],
-                       cwd=ROOT, check=True)
-        with zipfile.ZipFile(archive) as z:
-            z.extractall(tree)
+def compile_test(tag, tree, d, env):
     auto = tree / "zchip-auto"
     src = auto / "model_paths_windows.go"
     data = src.read_text(encoding="utf8")
@@ -65,8 +56,8 @@ def collect(path):
     env = dict(os.environ, GOMAXPROCS="1", GOWORK="off", CGO_ENABLED="0")
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        for tag, rev in BUILDS.items():
-            compile_test(tag, rev, d, env)
+        for tag, tree in zip(BUILDS, controls(d, with_guide=True)):
+            compile_test(tag, tree, d, env)
         for pair, order in enumerate(permutations(BUILDS), 1):
             for name in order:
                 run = subprocess.run([d / f"{name}.exe", "-test.run=^TestForegroundProbe$", "-test.v"],
