@@ -1,0 +1,171 @@
+# Portable integer controller. The ZMath host embeds this code with its V14 word table.
+# The probabilities are fixed-point marks in 0..65535. Each quarter of a
+# block gets one window. All probes and full fingerprints are read-only.
+fn probe_offset(bytes: i64, width: i64, arm: i64, mark: i64, phase: i64) -> i64:
+    assert(arm>=0 and arm<4 and mark>=0 and mark<=65535 and valid14(phase))
+    assert(bytes>=4*width and width>0 and bytes<=8388608)
+    let first = bytes*arm // 4
+    let room = bytes*(arm+1) // 4 - first - width
+    return first + (room*mark+32767) // 65535
+
+# Pearson statistic via the integer sum of squared byte counts.
+# A high match score or a biased distribution is a reason to compress.
+fn encode_mode(bytes: i64, samples: i64, squares: i64, copies: i64, runs: i64, votes: i64) -> i64:
+    assert(bytes>0 and samples>=1024 and squares>=0 and copies>=0 and runs>=0 and votes>=0)
+    let chi_n = 256*squares - samples*samples
+    if bytes<131072 or votes>0 or chi_n>430*samples or copies>samples//500 or runs>samples//75:
+        return 0
+    return 1
+
+fn units(available: i64, jobs: i64, bytes: i64, limit: i64) -> i64:
+    assert(available>=1 and jobs>=1 and bytes>=0 and limit>=1 and limit<=4)
+    if available<2 or jobs==1 or bytes<262144:
+        return 1
+    return min(limit,min(jobs,available))
+
+# Use the ordinary two-worker limit for small or multi-file selections.
+# The threshold is a provisional local policy, not a universal optimum.
+fn worker_cap(available: i64, file_bytes: i64) -> i64:
+    assert(available>=1 and file_bytes>=0)
+    if available>=4 and file_bytes>=6000000:
+        return 4
+    return min(2,available)
+
+# Input is a valid raw V14 word. Map its 5-bit ordinal onto one to three
+# outstanding blocks per unit. No clock, voltage or power setting is read.
+fn admission(units: i64, word: i64) -> i64:
+    assert(((units>=1 and units<=4) or units==6) and valid14(word))
+    let strength=unv14(word)
+    let slots=units+(2*units*strength+15)//31
+    assert(slots>=units and slots<=3*units)
+    return slots
+
+# Step at a block boundary. Pressure is the share (per thousand) of the
+# last four logical CPUs already consumed by other processes.
+fn outside_pressure(cores: i64, system: i64, idle: i64, own: i64) -> i64:
+    assert(1<=cores and cores<=64 and 0<system and system<1000000000000)
+    assert(0<=idle and idle<=system and own>=0)
+    let other=max(0,system-idle-min(own,system))
+    let capacity=(system-other)*cores*1000//system
+    return max(0,1000-capacity//min(4,cores))
+
+# Convert measured capacity into a V14 word before deciding how much
+# work to issue. A large payload means more available CPU.
+fn capacity_word(pressure: i64) -> i64:
+    assert(pressure>=0 and pressure<=1000)
+    return v14(((1000-pressure)*31+500)//1000)
+
+# All four profiles start with the smaller team. Use separate entry and
+# exit thresholds and a minimum recovery period to avoid oscillation.
+fn choose_team(profile: i64, ceiling: i64, now: i64, instant: i64, trend: i64, calm: i64, waiting: i64, spare: i64, locked: i64) -> i64:
+    assert(profile>=0 and profile<=3)
+    assert(1<=ceiling and ceiling<=4 and now>=1 and now<=4)
+    assert(valid14(instant) and valid14(trend) and calm>=0 and waiting>=0)
+    if ceiling<4 or spare==0:
+        return min(ceiling,2)
+    let n=unv14(instant)
+    let v=unv14(trend)
+    if profile==1:
+        if n<=25 or v<=24:
+            return 2
+        if now==4 or (n>=29 and v>=28 and calm>=2 and waiting>=6 and locked==0):
+            return 4
+        return 2
+    if profile==2:
+        if n<=19 or v<=19:
+            return 2
+        if now==4 or (n>=24 and v>=23 and waiting>=4 and locked==0):
+            return 4
+        return 2
+    if profile==3:
+        if n<=23 or v<=22:
+            return 2
+        if now==4 or (n>=28 and v>=26 and calm>=2 and waiting>=5 and locked==0):
+            return 4
+        return 2
+    if n<=23 or v<=22:
+        return 2
+    if now==4 or (n>=27 and v>=26 and calm>=1 and waiting>=5 and locked==0):
+        return 4
+    return 2
+
+# Low / normal / high / train of short pulses / spiral (coil).
+# Saturation is forbidden when pressure is high. Only surplus capacity
+# can fund a burst, and the queue remains bounded at three per worker.
+fn choose_wave(profile: i64, active: i64, instant: i64, trend: i64, spare: i64, remaining: i64) -> i64:
+    assert(valid14(instant) and valid14(trend) and remaining>=0)
+    if spare==0 or unv14(instant)<=15:
+        return 0
+    if active<4 or remaining<7 or unv14(instant)<27:
+        return 1
+    if profile==1:
+        return 1
+    if profile==2:
+        if remaining>=12 and unv14(trend)>=27:
+            return 2
+        return 1
+    if profile==3:
+        return 4
+    return 3
+
+# Rotate the four projection samples in discrete quarter turns as radius
+# decreases. The other route walks paired rings from outside and inside.
+fn visit_ring(seq: i64, arm: i64, variant: i64) -> i64:
+    assert(seq>=0 and arm>=0 and arm<4 and variant>=0 and variant<=1)
+    let pos=seq%20
+    if variant==1:
+        let level=pos//2
+        if pos%2==0:
+            return level*4+((arm+3*level)%4)
+        return (19-level)*4+((arm+2+3*level)%4)
+    let index=(7*pos+3*(seq//20))%20
+    return index*4+((arm+index//5)%4)
+
+# Freeze a cap for a short job. It may finish in fewer than two useful
+# samples. Keep the V14 normal admission depth and respect RAM and CPU.
+# Return zero to keep sampling through the longer work.
+fn short_team(blocks: i64, bytes: i64, cap: i64, memory: i64, busy: i64) -> i64:
+    assert(blocks>=0 and bytes>=0 and 1<=cap and cap<=4)
+    assert(busy>=0 and busy<=1000)
+    if blocks>32 or bytes>33554432:
+        return 0
+    if cap<4 or memory<768 or busy>=900:
+        return min(2,cap)
+    return 4
+
+# A validated four-core topology may compare six software workers.
+# Estimate spare CPU after subtracting measured process CPU. The ordinary
+# four-worker pressure formula intentionally saturates above four cores.
+fn spare_six(cores: i64, system: i64, idle: i64, own: i64, ram: i64, four_core: i64) -> i64:
+    assert(1<=cores and cores<=64 and 0<system and system<1000000000000)
+    assert(0<=idle and idle<=system and 0<=own and own<=2*system)
+    if cores<4 or ram<1536:
+        return 0
+    let other=max(0,system-idle-min(own,system))
+    if cores<6:
+        if four_core==1 and other*5<=system:
+            return 1
+        return 0
+    if (system-other)*cores*100>=system*570:
+        return 1
+    return 0
+
+# Compare complete equal-sized cohorts of useful blocks. Bin the output
+# size and count stored blocks to avoid voting on dissimilar input.
+fn wins_against_four(t4: i64, t6: i64, cpu4: i64, cpu6: i64, gap4: i64, gap6: i64, bytes4: i64, bytes6: i64, plain4: i64, plain6: i64) -> i64:
+    assert(0<=t4 and t4<100000000 and 0<=t6 and t6<100000000)
+    assert(0<=cpu4 and 0<=cpu6 and cpu4<1000000000 and cpu6<1000000000)
+    assert(gap4>=0 and gap6>=0 and gap4<100000000 and gap6<100000000)
+    assert(0<bytes4 and bytes4<=50331648 and 0<bytes6 and bytes6<=50331648)
+    assert(0<=plain4 and plain4<=24 and 0<=plain6 and plain6<=24)
+    if min(t4,t6)<40000 or min(cpu4,cpu6)==0:
+        return 0
+    if max(plain4,plain6)-min(plain4,plain6)>1:
+        return 0
+    if max(bytes4,bytes6)*100>min(bytes4,bytes6)*106+6553600:
+        return 0
+    if 110*t6>100*t4 or 100*cpu6>108*cpu4:
+        return 0
+    if 100*gap6>125*gap4+300000:
+        return 0
+    return 1

@@ -1,0 +1,45 @@
+# Creating verified ZIPs
+
+Windows x64 can use ZChip Auto as a foreground ZIP creator. The existing monitor, guide, model recovery and sign-in controls are separate. Opening the archive tool directly does not start the monitor or enable sign-in.
+
+1. Right-click ZChip in the notification area and select **Create verified ZIPs**. Alternatively run the executable with the `archive` command.
+2. Choose or drop up to eight ordinary local files. **Add files** accepts a further selection. A drop only adds files to the list.
+3. Choose **Create ZIPs**. The queue processes the files in order. Existing ZIP inputs are packed like any other file. No archive is extracted.
+4. Select a completed row for the full destination and worker history. **New batch**, **Clear** and removing a row only affect the list.
+
+For a file named `Notes.txt`, the first available output is `Notes.txt - ZChip.zip`. If that exists, the engine tries numbered names. A partial archive is written to the destination folder and checked before a no-replace commit. Staging requires write access and disk space. Keep the original available until the queue finishes. ZIP verification covers the written archive's uncompressed length, structure and CRC. It is not encryption, a signature or a second backup.
+
+A failed file stops the queue. Earlier verified archives remain. Correct the problem and retry the unsaved rows. After an interrupted status stream, inspect the output directory before retrying. The app refuses a normal window close during compression. It does not alter other programs or power settings.
+
+Shortcuts, links, junctions, folders, network shares and alternate data streams are unsupported. Use an ordinary local folder for both input and output. Choosing a single GGUF by dropping it directly on the main executable retains the existing model workflow. Drop it into the archive window when you intend to compress it.
+
+## Automatic scheduling
+
+The worker limit controls how many software workers can take new blocks. In-flight blocks may finish after it changes. The monitor shows the most recent limit, signal and reason. First assignments and signal-only updates do not increment the change count. With a fixed cap of four a three-block input can use three. Short jobs can use just one.
+
+- **Automatic** uses the ZMath admission and capacity policies. It starts conservatively on longer jobs. Windows supplies aggregate elapsed, processor and memory readings. The engine subtracts its own CPU use. It never samples keystrokes, window titles or other processes.
+- The standard sampling interval is 55 ms. An eligible four-core configuration uses 110 ms to reduce timing noise. The engine requires three stable capacity readings in the standard case or two longer readings on the four-core path. An unreadable or restricted topology never enables six.
+- The comparison requires at least 128 one-MiB jobs, at least 96 blocks left when it starts, at least 1,536 MiB of available RAM and sustained headroom. It takes three adjacent 24-block windows in the order four, six and four. The extra two workers do real work in that trial. Seeing a peak of six alone does not mean six won.
+- Keeping six requires at least a 10% throughput gain over **both** four-worker windows, no more than 8% extra CPU time and a bounded maximum interval between completed blocks. Incomplete, too-short or dissimilar samples cannot win. Loss of capacity ends the trial or retention. Different parts of a file can differ in complexity, so the result applies to this job and is never stored as a device-wide preference.
+- **2 workers** and **4 workers** are fixed upper limits. There is no fixed-six command. **Low memory** uses the streaming Go read-back path. This affects verification, not the compression limit.
+
+The native verifier is used only on newly produced ZIPs. The desktop and monitor share one executable. An optional companion `zchip-readback.dll` beside it is checked against its pinned digest before loading. If it is missing, the complete streaming Go check still runs. A library that fails validation stops native verification. Restore the matching files or select **Low memory**.
+
+## Commands
+
+```powershell
+.\zchip-auto-windows-amd64.exe archive
+.\zchip-auto-windows-amd64.exe archive .\notes.txt ".\scene 01.blend"
+.\zchip-auto-windows-amd64.exe archive -workers 2 -low-memory -o .\Output .\data.bin
+.\zchip-auto-windows-amd64.exe archive -stats .\large-file.bin
+```
+
+Options precede the filenames. The output directory must already exist. `-events` writes progress as JSON after the prefix `ZCHIP `. The CLI includes local file paths in these messages. Treat any saved log as private.
+
+**Ctrl+O** opens the picker. **Ctrl+Enter** starts pending rows. **Tab**, **Shift+Tab** and arrow keys move focus. **Enter** and **Space** activate a control. **Delete** removes a focused row. **F1** opens help.
+
+## Verification for developers
+
+`go -C zchip-auto test ./internal/...` exercises ZIP boundaries, malformed updates, cancellation, no-replace outputs, scheduling and the desktop event reducer. One test injects CPU/time readings into a real six-worker compression pool and checks the resulting ZIP. Its timings are synthetic.
+
+For an integration check pass `archive -self-check` and an existing empty local folder. The command creates two sample files, runs the hidden archive window against this executable, reads back both ZIPs with Go's standard library and compares every byte. Success leaves a report named `check.txt` and exits with code zero. The check rejects nonempty folders and does not remove the evidence. The sample files are small enough that this check does not demonstrate six-worker throughput.

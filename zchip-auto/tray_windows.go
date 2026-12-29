@@ -65,6 +65,7 @@ const (
 	menuOpenStatus = 1
 	menuToggleOff  = 2
 	menuQuit       = 3
+	menuArchive    = 4
 )
 
 type point struct{ X, Y int32 }
@@ -231,6 +232,9 @@ func (ts *trayState) showMenu() {
 		procAppendMenu.Call(menu, mfString, id, uintptr(unsafe.Pointer(t)))
 	}
 	addItem(menuOpenStatus, "Open status page")
+	if hasArchive {
+		addItem(menuArchive, "Create verified ZIPs…")
+	}
 	if ts.ev.IsOff != nil && ts.ev.IsOff() {
 		addItem(menuToggleOff, "Turn ZChip on")
 	} else {
@@ -245,6 +249,8 @@ func (ts *trayState) showMenu() {
 	chosen, _, _ := procTrackPopupMenu.Call(menu,
 		tpmReturnCmd|tpmRightButton, uintptr(pt.X), uintptr(pt.Y), 0, ts.hwnd, 0)
 	switch chosen {
+	case menuArchive:
+		go launchArchive()
 	case menuOpenStatus:
 		if ts.ev.OpenStatus != nil {
 			ts.ev.OpenStatus()

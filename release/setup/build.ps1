@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Payload,
     [Parameter(Mandatory)][string]$MakeNSIS,
     [Parameter(Mandatory)][string]$OutputPath,
+    [Parameter(Mandatory)][string]$Readback,
     [string]$QaRoot,
     [ValidatePattern('^[a-zA-Z0-9_-]{8,64}$')][string]$QaId
 )
@@ -11,9 +12,11 @@ $Payload = (Resolve-Path -LiteralPath $Payload).ProviderPath
 $MakeNSIS = (Resolve-Path -LiteralPath $MakeNSIS).ProviderPath
 $OutputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if (Test-Path -LiteralPath $OutputPath) { throw "Output already exists: $OutputPath" }
+$Readback = (Resolve-Path -LiteralPath $Readback).ProviderPath
+if ((Get-FileHash -LiteralPath $Readback -Algorithm SHA256).Hash -ne '253fd7eb536c113fe8a8c61d9d39c65f39d7ee6fce53d9ef15a9e990d9e941ac') { throw 'Use the pinned x64 read-back library from the portable ZIP.' }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($Payload)
-if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.6') {
-    throw 'Build the branded ZChip Auto 0.3.6 executable first.'
+if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.7') {
+    throw 'Build the branded ZChip Auto 0.3.7 executable first.'
 }
 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Payload))
 try {
@@ -31,7 +34,7 @@ if ($QaRoot) {
         $QaRoot -eq [IO.Path]::GetPathRoot($QaRoot)) { throw 'Use a dedicated QA directory.' }
     $qa = @("/DQA_ROOT=$QaRoot", "/DQA_ID=$QaId")
 }
-foreach ($path in @($Payload, $OutputPath, $QaRoot)) {
+foreach ($path in @($Payload, $OutputPath, $QaRoot, $Readback)) {
     if ($path -match '\$') { throw 'NSIS paths must not contain a dollar sign.' }
 }
 $bin = [IO.Path]::GetDirectoryName($OutputPath)
@@ -65,7 +68,7 @@ try {
         }
         foreach ($data in $images) { $writer.Write([byte[]]$data) }
     } finally { $writer.Dispose() }
-    & $MakeNSIS /WX /V2 /INPUTCHARSET UTF8 "/DPAYLOAD=$Payload" "/DICON=$icon" "/DOUTPUT=$setup" @qa (Join-Path $PSScriptRoot 'ZChip.nsi')
+    & $MakeNSIS /WX /V2 /INPUTCHARSET UTF8 "/DPAYLOAD=$Payload" "/DREADBACK=$Readback" "/DICON=$icon" "/DOUTPUT=$setup" @qa (Join-Path $PSScriptRoot 'ZChip.nsi')
     if ($LASTEXITCODE -ne 0) { throw "NSIS build failed ($LASTEXITCODE)." }
     [IO.File]::Move($setup, $OutputPath)
     Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256

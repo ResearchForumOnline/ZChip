@@ -3,6 +3,13 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.7
+
+- Add a Windows x64 ZIP window in the tray and a foreground `zchip-auto archive` command. Verify each new ZIP before a no-replace commit.
+- Let Automatic compare four, six and four workers on eligible longer jobs. Use measured headroom, throughput, latency and CPU cost to decide when to return to fewer workers.
+- Include pinned native verification in setup and the portable kit. Keep the complete Go read-back path for low memory and standalone use without the DLL.
+- Preserve monitor startup, model checks, guide and GGUF drops. Linux x64 keeps the monitor and CLI.
+
 ## ZChip Auto 0.3.6
 
 - Read ten exact local values with buttons or a keyboard in **Ask ZChip Mind**. Separate recovered words from file restorations. Keep estimates out of unavailable readings.

@@ -6,13 +6,16 @@ It saves a verified copy and keeps your original intact. It also checks all
 5,623,808 weights in its built-in guide, ZChip Mind.
 The monitor, guide and CPU benchmarks work offline without an account.
 
-[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/ZChip-Auto-Setup-x64.exe) ·
-[Portable Windows x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/zchip-auto-windows-amd64.exe) ·
-[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.6/zchip-auto-linux-amd64) ·
+**Windows x64 can now [create verified ZIPs](zchip-auto/ARCHIVES.md).** Right-click the ZChip tray icon, choose **Create verified ZIPs**, and select up to eight local files. Automatic can test six workers during a long job and retains six only after a measured gain over four. Every ZIP is read back before saving, and the originals stay in place.
+
+[Windows x64 setup](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/ZChip-Auto-Setup-x64.exe) ·
+[Portable ZIP with native verification](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/ZChip-Auto-Portable-x64.zip) ·
+[Single Windows x64 executable](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/zchip-auto-windows-amd64.exe) ·
+[Linux x64](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/zchip-auto-linux-amd64) ·
 [Windows developer ZIP](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.2.1/ZChip-Developer-Windows-x64.zip)
 
-[Release notes](release/notes/v0.3.6.md) ·
-[SHA-256 checksums](release/manifests/v0.3.6-sha256.txt) ·
+[Release notes](release/notes/v0.3.7.md) ·
+[SHA-256 checksums](release/manifests/v0.3.7-sha256.txt) ·
 [Website](https://researchforumonline.github.io/ZChip/) ·
 [Paper on Academia.edu](https://www.academia.edu/184886102/ZChip_and_One_Trillion_Simulated_Shots) ·
 [Monitor screenshot](docs/monitor.png) ·

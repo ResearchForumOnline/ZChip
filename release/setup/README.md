@@ -25,8 +25,11 @@ with a fresh output path.
 ```powershell
 .\release\setup\build.ps1 -MakeNSIS 'C:\Tools\NSIS\makensis.exe' `
   -Payload .\dist\zchip-auto-windows-amd64.exe `
+  -Readback .\dist\zchip-readback.dll `
   -OutputPath .\dist\ZChip-Auto-Setup-x64.exe
 ```
+
+Extract the pinned zchip-readback.dll from the [matching portable kit](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/ZChip-Auto-Portable-x64.zip) into dist before building. The setup build rejects an unexpected digest. See [native verification](../native/README.md).
 
 The build embeds the four original PNGs in an ICO, compiles Unicode MUI2
 with warnings treated as errors and prints the unsigned installer's SHA-256.

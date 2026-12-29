@@ -21,6 +21,10 @@ func usage(out io.Writer) {
 	fmt.Fprintf(out, `ZChip %s (Auto)
 
 Usage:
+  zchip-auto archive [options] [FILE ...]
+                            Windows x64. Create a verified ZIP per file.
+                            No files opens the local archive window.
+                            Automatic 2/4/6, with fixed caps 2 or 4.
   zchip-auto talk-models [--json]
                             Compare local model sizes in the Windows
                             TALKTOAI_CODE_HOME profile. Read-only.
@@ -93,7 +97,12 @@ func main() {
 		}
 		os.Exit(result.Code)
 	}
+	if hasArchive && filepath.IsAbs(cmd) {
+		os.Exit(cmdArchiveDesktop(os.Args[1:]))
+	}
 	switch cmd {
+	case "archive":
+		os.Exit(cmdArchive(args))
 	case "talk-models":
 		os.Exit(cmdTalkModels(context.Background(), args, os.Stdout, os.Stderr))
 	case "run":

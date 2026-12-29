@@ -9,12 +9,12 @@ CRCCheck force
 
 Name "ZChip Auto"
 OutFile "${OUTPUT}"
-BrandingText "ZChip Auto  0.3.6   •   TalkToAI"
-VIProductVersion "0.3.6.0"
+BrandingText "ZChip Auto  0.3.7   •   TalkToAI"
+VIProductVersion "0.3.7.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ZChip Auto"
 VIAddVersionKey /LANG=1033 "FileDescription" "ZChip Auto per-user setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.3.6"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.6"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.3.7"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.7"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Shafaet Brady Hussain"
 VIAddVersionKey /LANG=1033 "CompanyName" "TalkToAI"
 !define MUI_ICON "${ICON}"
@@ -40,7 +40,7 @@ InstallDir "${HOME}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "ZChip Auto is ready"
-!define MUI_FINISHPAGE_TEXT "Choose Finish to open the local monitor. You can open it again from the desktop, the Start menu or the ZChip tray icon.$\r$\n$\r$\nClosing the monitor leaves the app in the tray. The power switch remembers your choice."
+!define MUI_FINISHPAGE_TEXT "Choose Finish to open the local monitor. You can open it again from the desktop, the Start menu or the ZChip tray icon.$\r$\n$\r$\nClosing the monitor leaves the app in the tray. Right-click its tray icon and choose Create verified ZIPs to archive local files."
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNWELCOMEPAGE_TITLE "Remove ZChip Auto?"
 !define MUI_UNWELCOMEPAGE_TEXT "First, choose Quit from the ZChip tray icon.$\r$\n$\r$\nUninstall removes the app, its shortcuts and its sign-in entry. Your data, recovery records, model copies and backups stay on disk."
@@ -182,6 +182,7 @@ Section "ZChip Auto"
    StrCmp $3 "TalkToAI.ZChipAuto" 0 conflict
    !insertmacro CheckFile "${APP}"
    !insertmacro CheckFile "Uninstall.exe"
+   !insertmacro CheckFile "zchip-readback.dll"
    !insertmacro CheckFile "LICENSE-GO.txt"
    !insertmacro CheckFile "NOTICE.txt"
    !insertmacro CheckFile "LICENSE.md"
@@ -205,6 +206,8 @@ Section "ZChip Auto"
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Choose Quit from the ZChip tray icon and close any running copy before updating. Then select Retry." /SD IDCANCEL IDRETRY retry
     Goto install_failed
  ${EndIf}
+ File /oname=zchip-readback.dll "${READBACK}"
+ IfErrors write_failed
  File /oname=LICENSE-GO.txt "..\LICENSE-GO.txt"
  File /oname=NOTICE.txt "..\NOTICE.txt"
  File /oname=LICENSE.md "..\..\LICENSE.md"
@@ -212,20 +215,21 @@ Section "ZChip Auto"
  IfErrors write_failed
  !insertmacro Remember "$INSTDIR\${APP}" "${APP}"
  !insertmacro Remember "$INSTDIR\Uninstall.exe" "Uninstall.exe"
+ !insertmacro Remember "$INSTDIR\zchip-readback.dll" "zchip-readback.dll"
  !insertmacro Remember "$INSTDIR\LICENSE-GO.txt" "LICENSE-GO.txt"
  !insertmacro Remember "$INSTDIR\NOTICE.txt" "NOTICE.txt"
  !insertmacro Remember "$INSTDIR\LICENSE.md" "LICENSE.md"
  ClearErrors
  WriteRegStr HKCU "${REGKEY}" "SetupOwner" "TalkToAI.ZChipAuto"
  WriteRegStr HKCU "${REGKEY}" "DisplayName" "ZChip Auto"
- WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.6"
+ WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.7"
  WriteRegStr HKCU "${REGKEY}" "Publisher" "TalkToAI"
  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${APP}"
  WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
  WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
- WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 18600
+ WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 20500
  IfErrors write_failed
  ${If} $0 == "new"
    ; Keep all existing values, including empty strings and non-string data.
@@ -293,6 +297,7 @@ Section "Uninstall"
  ${EndIf}
  !insertmacro RemoveOwned "${START}\ZChip Auto.lnk" "StartLink"
  !insertmacro RemoveOwned "${DESK}\ZChip Auto.lnk" "DeskLink"
+ !insertmacro RemoveOwned "$INSTDIR\zchip-readback.dll" "zchip-readback.dll"
  !insertmacro RemoveOwned "$INSTDIR\LICENSE-GO.txt" "LICENSE-GO.txt"
  !insertmacro RemoveOwned "$INSTDIR\NOTICE.txt" "NOTICE.txt"
  !insertmacro RemoveOwned "$INSTDIR\LICENSE.md" "LICENSE.md"

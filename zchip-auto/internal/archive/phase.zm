@@ -1,0 +1,24 @@
+# A noiseless, two-qubit control table for one portable ZIP encoder.
+# The four arms start pi/2 apart. The V14 payload = (19 - ring + 8*arm) mod 32.
+# Form P(q0=0), P(q1=0) after controlled-not and the even-parity probability.
+fn phase_word(i: i64, j: i64) -> i64:
+    assert(0 <= i and i < 20 and 0 <= j and j < 4)
+    return v14((19 - i + 8*j) % 32)
+
+fn main():
+    for i in range(20):
+        for arm in range(4):
+            let a = phase_word(i, arm)
+            let b = phase_word(19 - i, (arm+1)%4)
+            assert(valid14(a) and valid14(b))
+            let x = (2*unv14(a)-31) * pi / 32.0
+            let y = (2*unv14(b)-31) * pi / 32.0
+            qinit(2)
+            ry(0, x)
+            ry(1, y)
+            cx(0, 1)
+            let p = prob(0)+prob(2)
+            let q = prob(0)+prob(1)
+            let r = prob(0)+prob(3)
+            assert(fabs(prob(0)+prob(1)+prob(2)+prob(3)-1.0)<0.000000001)
+            print(i, arm, a, b, p, q, r)

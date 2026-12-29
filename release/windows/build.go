@@ -207,6 +207,11 @@ func stageSources(root, module string, data []byte) (string, error) {
 		if pkg.Standard {
 			continue
 		}
+		// The public DEFLATE dependency is fetched from the module cache,
+		// with the exact version and checksum pinned by Auto's go.mod/go.sum.
+		if module == "zchip-auto" && pkg.Module != nil && pkg.Module.Path == "github.com/klauspost/compress" && strings.HasPrefix(pkg.ImportPath, pkg.Module.Path+"/") {
+			continue
+		}
 		if pkg.Module == nil || (pkg.Module.Path != module && pkg.Module.Path != "zchip-code") {
 			return "", fmt.Errorf("unexpected package %q in local build", pkg.ImportPath)
 		}
@@ -217,6 +222,9 @@ func stageSources(root, module string, data []byte) (string, error) {
 		paths := []string{}
 		if !copied[mod] {
 			paths = append(paths, filepath.Join(mod, "go.mod"))
+			if mod == "zchip-auto" {
+				paths = append(paths, filepath.Join(mod, "go.sum"))
+			}
 			copied[mod] = true
 		}
 		for _, file := range append(pkg.GoFiles, pkg.EmbedFiles...) {
