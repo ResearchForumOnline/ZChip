@@ -71,11 +71,12 @@ func Run(ctx context.Context, args []string) int {
 		flags.PrintDefaults()
 	}
 	var output string
-	var low bool
+	var low, reuse bool
 	cfg := standard()
 	flags.IntVar(&cfg.lanes, "workers", 0, "automatic 2/4/6 (0), fixed cap 2 or 4")
 	flags.StringVar(&output, "o", "", "existing local output directory (default: beside each input)")
 	flags.BoolVar(&low, "low-memory", false, "use streaming Go verification")
+	flags.BoolVar(&reuse, "reuse", false, "reuse working memory for 2 to 8 files (optional, can raise peak RAM, incompatible with -low-memory)")
 	flags.BoolVar(&events, "events", false, "write ZCHIP queue events to standard output")
 	flags.BoolVar(&printStats, "stats", false, "print worker counts and verification statistics")
 	if err := flags.Parse(args); err != nil {
@@ -86,6 +87,10 @@ func Run(ctx context.Context, args []string) int {
 	}
 	if flags.NArg() < 1 || flags.NArg() > 8 || cfg.lanes != 0 && cfg.lanes != 2 && cfg.lanes != 4 {
 		flags.Usage()
+		return 2
+	}
+	if reuse && (low || flags.NArg() < 2) {
+		fmt.Fprintln(os.Stderr, "-reuse requires two to eight files and cannot be combined with -low-memory")
 		return 2
 	}
 	var files []string
@@ -108,6 +113,9 @@ func Run(ctx context.Context, args []string) int {
 	fastReader, nativeCheck, nativeStream = true, !low, true
 	cfg.tuned = true
 	cfg.route = "orbit"
+	if reuse {
+		cfg.scratch = newQueueScratch(len(files), availableRAM(), low)
+	}
 	cfg.signal = "normal"
 	if cfg.lanes == 0 {
 		cfg.control = newController(0)

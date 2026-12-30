@@ -15,8 +15,8 @@ if (Test-Path -LiteralPath $OutputPath) { throw "Output already exists: $OutputP
 $Readback = (Resolve-Path -LiteralPath $Readback).ProviderPath
 if ((Get-FileHash -LiteralPath $Readback -Algorithm SHA256).Hash -ne '253fd7eb536c113fe8a8c61d9d39c65f39d7ee6fce53d9ef15a9e990d9e941ac') { throw 'Use the pinned x64 read-back library from the portable ZIP.' }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($Payload)
-if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.8') {
-    throw 'Build the branded ZChip Auto 0.3.8 executable first.'
+if ($version.ProductName -ne 'ZChip Auto' -or $version.FileVersion -ne '0.3.9') {
+    throw 'Build the branded ZChip Auto 0.3.9 executable first.'
 }
 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Payload))
 try {

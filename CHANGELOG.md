@@ -3,6 +3,13 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.9
+
+Windows x64 ZIP queues can opt into reusing compressor and verification
+memory with `archive -reuse`. The default allocation policy is unchanged. Each archive still has an independent checksum and full readback.
+The ZMath controller disables reuse under low memory. See the
+[measurements and limits](release/notes/v0.3.9.md).
+
 ## ZChip Auto 0.3.8
 
 ZMath chooses the read-back path from entry size and compression ratio.

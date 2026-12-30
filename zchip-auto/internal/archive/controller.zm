@@ -199,3 +199,12 @@ fn literal_room(size: i64) -> i64:
     if size<131072:
         return size
     return size+5*((size+65534)//65535)
+
+# Keep at most two reusable work slots between files in one foreground queue.
+# Never retain them for a single input, an unknown memory reading or an
+# explicit low-memory request. This does not set the active worker count.
+fn queue_slots(files: i64, ram_mib: i64, low: i64) -> i64:
+    assert(1<=files and files<=8 and (low==0 or low==1))
+    if files<2 or low==1 or ram_mib<768:
+        return 0
+    return 2

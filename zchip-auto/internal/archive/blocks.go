@@ -31,6 +31,7 @@ const (
 var methods = []string{"deflate", "even", "spiral", "coupled", "reverse", "mixed"}
 
 type options struct {
+	scratch  *queueScratch
 	control  *controller
 	notify   *uiEvent
 	trace    bool

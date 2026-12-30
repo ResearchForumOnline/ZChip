@@ -89,12 +89,17 @@ func eligible(f *zip.File) bool {
 	mode, err := checked("bounded_readback", int64(f.UncompressedSize64), int64(f.CompressedSize64))
 	return err == nil && mode == 1
 }
-func boundedVerifier(proc *syscall.Proc, f *zip.File, fallback zip.Decompressor) zip.Decompressor {
+func boundedVerifier(proc *syscall.Proc, f *zip.File, fallback zip.Decompressor, scratch *queueScratch) zip.Decompressor {
 	if proc == nil || !eligible(f) {
 		return fallback
 	}
 	return func(r io.Reader) io.ReadCloser {
-		compressed := make([]byte, int(f.CompressedSize64))
+		var compressed, data []byte
+		if scratch == nil {
+			compressed = make([]byte, int(f.CompressedSize64))
+		} else {
+			compressed, data = scratch.readback(int(f.CompressedSize64), int(f.UncompressedSize64))
+		}
 		if _, e := io.ReadFull(r, compressed); e != nil {
 			return checkFailure{e}
 		}
@@ -102,7 +107,9 @@ func boundedVerifier(proc *syscall.Proc, f *zip.File, fallback zip.Decompressor)
 		if n, e := r.Read(b[:]); n != 0 || e != io.EOF {
 			return checkFailure{zip.ErrFormat}
 		}
-		data := make([]byte, int(f.UncompressedSize64))
+		if data == nil {
+			data = make([]byte, int(f.UncompressedSize64))
+		}
 		status, _, _ := proc.Call(uintptr(unsafe.Pointer(&compressed[0])), uintptr(len(compressed)), uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)))
 		runtime.KeepAlive(compressed)
 		runtime.KeepAlive(data)

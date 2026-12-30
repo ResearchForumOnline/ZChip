@@ -151,7 +151,11 @@ func runQueue(ctx context.Context, paths []string, out string, cfg options) erro
 	if e != nil {
 		return e
 	}
+	// Drop the optional reserve if available memory falls between files.
 	for i, name := range paths {
+		if i > 0 && cfg.scratch != nil && availableRAM() < minMemory {
+			cfg.scratch = nil
+		}
 		if e = ctx.Err(); e != nil {
 			return e
 		}

@@ -1,5 +1,21 @@
 # Creating verified ZIPs
 
+## Optional batch memory reuse
+
+The archive window, Quiet ZIPs and standard command line keep the previous memory policy. For two to eight files, try the optional reuse mode when other work on the machine can wait. Here is an example in the portable folder.
+
+```powershell
+& ".\ZChip Auto.exe" archive -reuse -stats -- ".\Notes.txt" ".\Data.csv"
+```
+
+Reuse can reduce cumulative allocations. It can also increase peak memory and slow other applications. Leave it off during calls, games or other work sensitive to pauses. The `-reuse` and `-low-memory` options cannot be combined. One file alone does not benefit from queue reuse.
+
+The ZMath controller permits reuse when at least 768 MiB of system memory is available. It drops the reserve if memory becomes low or unreadable between files. The `-stats` report includes `ReuseEnabled` when reuse is enabled for that file. A missing field means the usual policy is in effect.
+
+The queue can retain up to two compressors and two pairs of buffers, each individual buffer limited to 2 MiB. The verifier may borrow the input buffers only after all writers finish. Every ZIP gets a fresh entry, checksum and full readback. Closing the queue releases these references.
+
+## Writing and verifying archives
+
 When a block is unlikely to compress, the Windows x64 writer can reuse its in-memory copy after updating the checksum. The ZMath controller reserves room for the stored DEFLATE headers. The writer fills those slots from the end of the block towards the beginning, so it can safely read the remaining data. This reduces peak memory on some already-compressed files. ZIP verification still checks the full entry and its CRC. The input file is opened for reading only.
 
 Windows x64 can use ZChip Auto as a foreground ZIP creator. The existing monitor, guide, model recovery and sign-in controls are separate. Opening the archive tool directly does not start the monitor or enable sign-in.

@@ -171,6 +171,9 @@ func collect(ctx context.Context, paths []string, dest string) ([]entry, error) 
 	return items, nil
 }
 func verify(ctx context.Context, archive string, items []entry, count ...*int) error {
+	return verifyWithScratch(ctx, archive, items, nil, count...)
+}
+func verifyWithScratch(ctx context.Context, archive string, items []entry, scratch *queueScratch, count ...*int) error {
 	z, err := zip.OpenReader(archive)
 	if err != nil {
 		return err
@@ -227,7 +230,7 @@ func verify(ctx context.Context, archive string, items []entry, count ...*int) e
 			if proc != nil && nativeStream && incremental(f) {
 				z.RegisterDecompressor(zip.Deflate, stream.reader(f.CompressedSize64))
 			} else {
-				z.RegisterDecompressor(zip.Deflate, boundedVerifier(proc, f, kflate.NewReader))
+				z.RegisterDecompressor(zip.Deflate, boundedVerifier(proc, f, kflate.NewReader, scratch))
 			}
 		}
 		// Always verify the full unbroken ZIP stream and CRC from disk.
@@ -292,7 +295,7 @@ func publishLocal(ctx context.Context, paths []string, dest string, cfg options,
 		return
 	}
 	if check {
-		if err = verify(ctx, temp, items, &r.NativeVerified, &r.StreamVerified); err != nil {
+		if err = verifyWithScratch(ctx, temp, items, cfg.scratch, &r.NativeVerified, &r.StreamVerified); err != nil {
 			return
 		}
 	}

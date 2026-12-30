@@ -9,12 +9,12 @@ CRCCheck force
 
 Name "ZChip Auto"
 OutFile "${OUTPUT}"
-BrandingText "ZChip Auto  0.3.8   •   TalkToAI"
-VIProductVersion "0.3.8.0"
+BrandingText "ZChip Auto  0.3.9   •   TalkToAI"
+VIProductVersion "0.3.9.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ZChip Auto"
 VIAddVersionKey /LANG=1033 "FileDescription" "ZChip Auto per-user setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.3.8"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.8"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.3.9"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.9"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Shafaet Brady Hussain"
 VIAddVersionKey /LANG=1033 "CompanyName" "TalkToAI"
 !define MUI_ICON "${ICON}"
@@ -215,7 +215,7 @@ Section "ZChip Auto"
    WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 20500
    IfErrors rollback
  ${EndIf}
- WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.8"
+ WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.9"
  IfErrors rollback
  !insertmacro EachPayload CleanItem
  RMDir "$Stage"

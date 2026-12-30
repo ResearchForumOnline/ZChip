@@ -23,6 +23,7 @@ type entry struct {
 	info os.FileInfo
 }
 type report struct {
+	ReuseEnabled                              bool              `json:",omitempty"`
 	Wide                                      *comparisonReport `json:"Wide,omitempty"`
 	StreamVerified                            int
 	NativeVerified                            int
@@ -123,6 +124,7 @@ func visitSlots(ctx context.Context, x entry, acquire func(int64) ([]byte, error
 }
 func pack(ctx context.Context, dst io.Writer, items []entry, cfg options) (report, error) {
 	var r report
+	r.ReuseEnabled = cfg.scratch != nil
 	if err := cfg.validate(); err != nil {
 		return r, err
 	}
@@ -207,12 +209,27 @@ func pack(ctx context.Context, dst io.Writer, items []entry, cfg options) (repor
 		slots[i].ready = make(chan error, 1)
 		spare[i] = &slots[i]
 	}
+	if cfg.scratch != nil {
+		cfg.scratch.take(slots, r.Bytes)
+	}
 	var stats [6]unitMetrics
 	for i := 0; i < poolWorkers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			e := encoder{cfg: cfg}
+			if cfg.scratch != nil && i < len(cfg.scratch.work) {
+				cell := &cfg.scratch.work[i]
+				e.codec = cell.codec
+				defer func() {
+					if e.codec != nil {
+						// A compressor can still point into the whole slot array.
+						// Detach the previous destination before keeping it.
+						e.codec.Reset(io.Discard)
+						cell.codec = e.codec
+					}
+				}()
+			}
 			defer func() { stats[i] = e.chip.mu }()
 			for {
 				t, limit := work.next(i)
@@ -397,6 +414,9 @@ func pack(ctx context.Context, dst io.Writer, items []entry, cfg options) (repor
 	r.PeakRunning = int(peak.Load())
 	if cur != nil || r.Entries != len(items) {
 		return r, errors.New("incomplete archive")
+	}
+	if cfg.scratch != nil {
+		cfg.scratch.put(slots)
 	}
 	return r, zw.Close()
 }

@@ -10,6 +10,6 @@ A single EXE without this DLL uses streaming Go verification. A mismatched DLL f
 
 ## Controller sources
 
-[controller.zm](../../zchip-auto/internal/archive/controller.zm) supplies the V14 admission, sampling and throughput checks. ZMath Code 0.1.15 emitted the integer host. [phase.zm](../../zchip-auto/internal/archive/phase.zm) and [radial.zm](../../zchip-auto/internal/archive/radial.zm) generate the four-arm sample tables. The software simulation runs on a CPU. No QPU or driver is required.
+[controller.zm](../../zchip-auto/internal/archive/controller.zm) supplies the V14 admission, sampling, throughput and queue memory checks. ZMath Code 0.1.17 emitted the integer host. [phase.zm](../../zchip-auto/internal/archive/phase.zm) and [radial.zm](../../zchip-auto/internal/archive/radial.zm) generate the four-arm sample tables. The software simulation runs on a CPU. No QPU or driver is required.
 
-Run `python release/native/check_controller.py PATH_TO_ZMATH` with the Go formatter and ZMath Code 0.1.15 available. The check runs in temporary storage. It compares the emitted host after adjusting the package and Windows target, validates both sample tables and checks every signal word against the V14 vocabulary.
+Run `python release/native/check_controller.py PATH_TO_ZMATH` with the Go formatter and ZMath Code 0.1.17 available. The check runs in temporary storage. It compares the emitted host after adjusting the package and Windows target, validates both sample tables and checks every signal word against the V14 vocabulary.
