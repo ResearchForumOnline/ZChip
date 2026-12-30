@@ -95,7 +95,7 @@ func (s *Service) reloadStores() error {
 	return nil
 }
 
-// refreshAgent (re)loads the agent weights when the file has
+// refreshAgent verifies the agent weights when the file has
 // appeared or changed since the last check. Verification failure
 // is a designed state (rule fallback with the reason on the status
 // endpoint), never a crash.
@@ -119,7 +119,7 @@ func (s *Service) refreshAgent(first bool) {
 	if !first && path == knownPath && st.ModTime().Equal(knownMod) {
 		return
 	}
-	_, status, lerr := LoadAgentWeights(path)
+	_, status, lerr := readAgentWeights(path, false)
 	s.mu.Lock()
 	s.agent = status
 	s.agentPath = path

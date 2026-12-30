@@ -98,6 +98,40 @@ func TestSixKeepOrDrop(t *testing.T) {
 		}
 	}
 }
+
+// The scheduler can give multiple ready items to the same goroutine. Give
+// every promoted worker exactly one turn here, independent of timing.
+func TestPoolPromotedWorkerIDs(t *testing.T) {
+	p := makePool(6, 2)
+	defer p.stop()
+	for id := range 6 {
+		p.add(&block{seq: id})
+	}
+	p.set(6)
+	type result struct{ id, seq, limit int }
+	results := make(chan result, 6)
+	for id := range 6 {
+		go func() {
+			b, limit := p.next(id)
+			if b != nil {
+				results <- result{id, b.seq, limit}
+			}
+		}()
+	}
+	var workers, blocks [6]bool
+	for range 6 {
+		select {
+		case r := <-results:
+			if r.limit != 6 || workers[r.id] || blocks[r.seq] {
+				t.Fatalf("incorrect admission: %+v", r)
+			}
+			workers[r.id], blocks[r.seq] = true, true
+		case <-time.After(5 * time.Second):
+			t.Fatalf("missing worker: %v", workers)
+		}
+	}
+}
+
 func TestRealPoolForcedSequence(t *testing.T) {
 	if min(runtime.NumCPU(), runtime.GOMAXPROCS(0)) < 4 {
 		t.Skip("four workers unavailable")
@@ -143,15 +177,16 @@ func TestRealPoolForcedSequence(t *testing.T) {
 	if r.Wide == nil || r.Units != 6 || r.PeakQueue > 12 || r.Switches < 3 {
 		t.Fatalf("failed full sequence %+v", r.Wide)
 	}
-	n := 0
+	n, total := 0, 0
 	for i, a := range r.Chips {
 		n += a.InSix
-		if i >= 4 && (a.InTwo+a.InFour != 0 || a.InSix == 0) {
+		total += a.Parts
+		if i >= 2 && a.InTwo != 0 || i >= 4 && a.InFour != 0 || a.Parts != a.InTwo+a.InFour+a.InSix {
 			t.Fatalf("wrong work ID %d %+v", i, a)
 		}
 	}
-	if n < 24 {
-		t.Fatal("incomplete six-window", n)
+	if n < cohort || total != r.Parts {
+		t.Fatal("incomplete work accounting", n, total, r.Parts)
 	}
 	for i, a := range r.Wide.Windows {
 		if a.Blocks != 24 {

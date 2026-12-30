@@ -8,6 +8,20 @@ fn probe_offset(bytes: i64, width: i64, arm: i64, mark: i64, phase: i64) -> i64:
     let room = bytes*(arm+1) // 4 - first - width
     return first + (room*mark+32767) // 65535
 
+# Keep the fast whole-entry decoder for typical compressed payloads.
+# Once the two staging buffers exceed 8 MiB, prefer streaming at the
+# extremes (<=1% or >=85% stored). Preserve the original 48 MiB hard cap.
+# This selects only the verification reader. Never change the encoded data.
+fn bounded_readback(decoded: i64, encoded: i64) -> i64:
+    assert(0<=decoded and decoded<=33554432)
+    assert(0<=encoded and encoded<=33554432)
+    if decoded<1048576 or encoded==0 or decoded+encoded>50331648:
+        return 0
+    if decoded+encoded>8388608:
+        if 100*encoded<=decoded or 100*encoded>=85*decoded:
+            return 0
+    return 1
+
 # Pearson statistic via the integer sum of squared byte counts.
 # A high match score or a biased distribution is a reason to compress.
 fn encode_mode(bytes: i64, samples: i64, squares: i64, copies: i64, runs: i64, votes: i64) -> i64:
@@ -123,13 +137,19 @@ fn visit_ring(seq: i64, arm: i64, variant: i64) -> i64:
 
 # Freeze a cap for a short job. It may finish in fewer than two useful
 # samples. Keep the V14 normal admission depth and respect RAM and CPU.
-# Return zero to keep sampling through the longer work.
-fn short_team(blocks: i64, bytes: i64, cap: i64, memory: i64, busy: i64) -> i64:
+# Return zero to keep sampling. A first snapshot alone cannot tell us
+# whether the CPU is idle. Start light and use the regular promotion rules.
+fn short_team(blocks: i64, bytes: i64, cap: i64, memory: i64, busy: i64, measured: i64) -> i64:
     assert(blocks>=0 and bytes>=0 and 1<=cap and cap<=4)
     assert(busy>=0 and busy<=1000)
+    assert(measured==0 or measured==1)
     if blocks>32 or bytes>33554432:
         return 0
-    if cap<4 or memory<768 or busy>=900:
+    if cap<4 or memory<768:
+        return min(2,cap)
+    if measured==0:
+        return 0
+    if busy>=900:
         return min(2,cap)
     return 4
 

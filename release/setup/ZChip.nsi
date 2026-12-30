@@ -9,12 +9,12 @@ CRCCheck force
 
 Name "ZChip Auto"
 OutFile "${OUTPUT}"
-BrandingText "ZChip Auto  0.3.7   •   TalkToAI"
-VIProductVersion "0.3.7.0"
+BrandingText "ZChip Auto  0.3.8   •   TalkToAI"
+VIProductVersion "0.3.8.0"
 VIAddVersionKey /LANG=1033 "ProductName" "ZChip Auto"
 VIAddVersionKey /LANG=1033 "FileDescription" "ZChip Auto per-user setup"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.3.7"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.7"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.3.8"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.3.8"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright 2026 Shafaet Brady Hussain"
 VIAddVersionKey /LANG=1033 "CompanyName" "TalkToAI"
 !define MUI_ICON "${ICON}"
@@ -51,65 +51,47 @@ InstallDir "${HOME}"
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 
-; Hash only ordinary managed files using Windows' SHA-256 provider. An
-; unreadable file or reparse point is never treated as owned by setup.
-; Input: $R0 path. Output: $R1 Base64 digest or an empty string on error.
-!macro HashFunction prefix
-Function ${prefix}Digest
- StrCpy $R1 ""
- System::Call 'kernel32::GetFileAttributesW(w R0)i.R2'
- IntOp $R2 $R2 & 0x410
- StrCmp $R2 0 0 done
- System::Call 'kernel32::CreateFileW(w R0,i 0x80000000,i 1,p 0,i 3,i 0x80,p 0)p.R2'
- StrCmp $R2 -1 done
- System::Call 'kernel32::GetFileSizeEx(p R2,*l .R3)i.R4'
- StrCmp $R4 0 close
- ; Bound the file mapping even if a different file has replaced the original.
- System::Int64Op $R3 > 67108864
- Pop $R4
- StrCmp $R4 1 close
- System::Call 'kernel32::CreateFileMappingW(p R2,p 0,i 2,i 0,i 0,p 0)p.R4'
- StrCmp $R4 0 close
- System::Call 'kernel32::MapViewOfFile(p R4,i 4,i 0,i 0,i 0)p.R5'
- StrCmp $R5 0 unmap
- System::Alloc 32
- Pop $R6
- StrCmp $R6 0 release
- System::Call 'crypt32::CryptHashCertificate2(w "SHA256",i 0,p 0,p R5,i R3,p R6,*i 32)i.R7'
- ${If} $R7 != 0
-   System::Call 'crypt32::CryptBinaryToStringW(p R6,i 32,i 0x40000001,w .R8,*i ${NSIS_MAX_STRLEN})i.R7'
-   StrCmp $R7 0 +2
-   StrCpy $R1 $R8
- ${EndIf}
- System::Free $R6
- release:
- System::Call 'kernel32::UnmapViewOfFile(p R5)'
- unmap:
- System::Call 'kernel32::CloseHandle(p R4)'
- close:
- System::Call 'kernel32::CloseHandle(p R2)'
- done:
-FunctionEnd
-!macroend
+!include "digest.nsh"
+!include "payload.nsh"
 !insertmacro HashFunction ""
 !insertmacro HashFunction "un."
 
-!macro Remember path key
- StrCpy $R0 "${path}"
- Call Digest
- StrCmp $R1 "" write_failed
- ClearErrors
- WriteRegStr HKCU "${REGKEY}" "${key}" $R1
- IfErrors write_failed
+!macro ReadManaged file id
+ StrCpy $Old${id} ""
+ ${If} $InstallType == "update"
+   ReadRegStr $Old${id} HKCU "${REGKEY}" "${file}"
+   ${If} ${FileExists} "$INSTDIR\${file}"
+     StrCpy $R0 "$INSTDIR\${file}"
+     Call Digest
+     StrCmp $R1 "" conflict
+     StrCmpS $R1 $Old${id} 0 conflict
+   ${EndIf}
+ ${EndIf}
 !macroend
 
-!macro CheckFile file
- ${If} ${FileExists} "$INSTDIR\${file}"
-   StrCpy $R0 "$INSTDIR\${file}"
-   Call Digest
+!macro RecordManaged file id
+ ClearErrors
+ WriteRegStr HKCU "${REGKEY}" "${file}" $New${id}
+ IfErrors rollback
+ StrCpy $Recorded${id} "yes"
+!macroend
+
+!macro RestoreManaged file id
+ ${If} $Recorded${id} == "yes"
    ReadRegStr $3 HKCU "${REGKEY}" "${file}"
-   StrCmp $R1 "" conflict
-   StrCmpS $R1 $3 0 conflict
+   ${If} $3 S== $New${id}
+     ClearErrors
+     ${If} $Old${id} == ""
+       DeleteRegValue HKCU "${REGKEY}" "${file}"
+     ${Else}
+       WriteRegStr HKCU "${REGKEY}" "${file}" $Old${id}
+     ${EndIf}
+     ${If} ${Errors}
+       StrCpy $RestoreFailed "yes"
+     ${EndIf}
+   ${Else}
+     StrCpy $RestoreFailed "yes"
+   ${EndIf}
  ${EndIf}
 !macroend
 
@@ -118,7 +100,11 @@ FunctionEnd
    ClearErrors
    CreateShortcut "${folder}\ZChip Auto.lnk" "$INSTDIR\${APP}"
    ${IfNot} ${Errors}
-     !insertmacro Remember "${folder}\ZChip Auto.lnk" "${key}"
+     StrCpy $R0 "${folder}\ZChip Auto.lnk"
+     Call Digest
+     ${If} $R1 != ""
+       WriteRegStr HKCU "${REGKEY}" "${key}" $R1
+     ${EndIf}
    ${EndIf}
  ${EndIf}
 !macroend
@@ -171,7 +157,7 @@ Section "ZChip Auto"
  ; Distinguish a missing key from a foreign or inaccessible registration.
  System::Call 'advapi32::RegOpenKeyExW(p 0x80000001,w "${REGKEY}",i 0,i 0x101,*p .r3)i.r2'
  ${If} $2 == 2
-   StrCpy $0 "new"
+   StrCpy $InstallType "new"
    IfFileExists "$INSTDIR\*.*" conflict
  ${Else}
    StrCmp $2 0 0 conflict
@@ -180,58 +166,60 @@ Section "ZChip Auto"
    ReadRegStr $3 HKCU "${REGKEY}" "SetupOwner"
    StrCmp $0 "$INSTDIR" 0 conflict
    StrCmp $3 "TalkToAI.ZChipAuto" 0 conflict
-   !insertmacro CheckFile "${APP}"
-   !insertmacro CheckFile "Uninstall.exe"
-   !insertmacro CheckFile "zchip-readback.dll"
-   !insertmacro CheckFile "LICENSE-GO.txt"
-   !insertmacro CheckFile "NOTICE.txt"
-   !insertmacro CheckFile "LICENSE.md"
+   StrCpy $InstallType "update"
  ${EndIf}
+ !insertmacro EachPayload ReadManaged
+ StrCpy $NewRegistration ""
  ClearErrors
  SetOutPath "$INSTDIR"
- IfErrors write_failed
+ IfErrors prepare_failed
+ GetTempFileName $Stage "$INSTDIR"
+ IfErrors prepare_failed
+ Delete "$Stage"
+ IfErrors prepare_failed
+ System::Call 'kernel32::CreateDirectoryW(w "$Stage",p 0)i.r2'
+ StrCmp $2 0 prepare_failed
+ SetOutPath "$Stage"
+ IfErrors rollback
  SetOverwrite on
- DetailPrint "Preparing ZChip Auto for this account"
- ; Stage separately. Never truncate the live executable on a failed update.
- GetTempFileName $1 "$INSTDIR"
- IfErrors write_failed
- File /oname=$1 "${PAYLOAD}"
- IfErrors install_failed
- StrCpy $4 8
- StrCmp $0 "new" +2
- StrCpy $4 9
- retry:
- System::Call 'kernel32::MoveFileExW(w r1, w "$INSTDIR\${APP}", i r4)i.r2'
- ${If} $2 == 0
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Choose Quit from the ZChip tray icon and close any running copy before updating. Then select Retry." /SD IDCANCEL IDRETRY retry
-    Goto install_failed
- ${EndIf}
- File /oname=zchip-readback.dll "${READBACK}"
- IfErrors write_failed
- File /oname=LICENSE-GO.txt "..\LICENSE-GO.txt"
- File /oname=NOTICE.txt "..\NOTICE.txt"
- File /oname=LICENSE.md "..\..\LICENSE.md"
- WriteUninstaller "$INSTDIR\Uninstall.exe"
- IfErrors write_failed
- !insertmacro Remember "$INSTDIR\${APP}" "${APP}"
- !insertmacro Remember "$INSTDIR\Uninstall.exe" "Uninstall.exe"
- !insertmacro Remember "$INSTDIR\zchip-readback.dll" "zchip-readback.dll"
- !insertmacro Remember "$INSTDIR\LICENSE-GO.txt" "LICENSE-GO.txt"
- !insertmacro Remember "$INSTDIR\NOTICE.txt" "NOTICE.txt"
- !insertmacro Remember "$INSTDIR\LICENSE.md" "LICENSE.md"
+ DetailPrint "Preparing all six managed files"
+ File "/oname=new-${APP}" "${PAYLOAD}"
+ File /oname=new-zchip-readback.dll "${READBACK}"
+ File /oname=new-LICENSE-GO.txt "..\LICENSE-GO.txt"
+ File /oname=new-NOTICE.txt "..\NOTICE.txt"
+ File /oname=new-LICENSE.md "..\..\LICENSE.md"
+ WriteUninstaller "$Stage\new-Uninstall.exe"
+ IfErrors rollback
+ SetOutPath "$INSTDIR"
+ IfErrors rollback
+ !insertmacro EachPayload PrepareItem
+ ; Keep the program unavailable during the swap. A running copy will
+ ; prevent the first move and leave the old installation in place.
+ !insertmacro BackupPayload
+ !insertmacro EachPayload CommitItem
+
+ ; Updates keep the existing registration and sign-in preferences.
+ ; DisplayVersion is the final mandatory write.
+ !insertmacro EachPayload RecordManaged
  ClearErrors
- WriteRegStr HKCU "${REGKEY}" "SetupOwner" "TalkToAI.ZChipAuto"
- WriteRegStr HKCU "${REGKEY}" "DisplayName" "ZChip Auto"
- WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.7"
- WriteRegStr HKCU "${REGKEY}" "Publisher" "TalkToAI"
- WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${APP}"
- WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
- WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
- WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
- WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
- WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 20500
- IfErrors write_failed
- ${If} $0 == "new"
+ ${If} $InstallType == "new"
+   StrCpy $NewRegistration "yes"
+   WriteRegStr HKCU "${REGKEY}" "SetupOwner" "TalkToAI.ZChipAuto"
+   WriteRegStr HKCU "${REGKEY}" "DisplayName" "ZChip Auto"
+   WriteRegStr HKCU "${REGKEY}" "Publisher" "TalkToAI"
+   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${APP}"
+   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
+   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
+   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
+   WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" 20500
+   IfErrors rollback
+ ${EndIf}
+ WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.3.8"
+ IfErrors rollback
+ !insertmacro EachPayload CleanItem
+ RMDir "$Stage"
+ ${If} $InstallType == "new"
    ; Keep all existing values, including empty strings and non-string data.
    System::Call 'advapi32::RegOpenKeyExW(p 0x80000001,w "${RUNKEY}",i 0,i 0x101,*p .r3)i.r2'
    ${If} $2 == 0
@@ -241,7 +229,7 @@ Section "ZChip Auto"
    ${If} $2 == 2
      ClearErrors
      WriteRegStr HKCU "${RUNKEY}" "ZChip" '"$INSTDIR\${APP}" run'
-     IfErrors write_failed
+     IfErrors +2
      WriteRegDWORD HKCU "${REGKEY}" "OwnRun" 1
    ${EndIf}
    !ifdef QA_ROOT
@@ -256,11 +244,41 @@ Section "ZChip Auto"
    MessageBox MB_ICONSTOP "Setup found other files, a changed file or an open copy of ZChip Auto. Quit ZChip from the tray and check the installation folder before trying again. Setup left your files untouched." /SD IDOK
    SetErrorLevel 1
    Abort
- install_failed:
-   Delete "$1"
- write_failed:
+ rollback:
+   SetOutPath "$INSTDIR"
+   StrCpy $RestoreFailed ""
+   !insertmacro EachPayload RestoreItem
+   !insertmacro EachPayload RestoreManaged
+   ${If} $NewRegistration == "yes"
+     DeleteRegValue HKCU "${REGKEY}" "SetupOwner"
+     DeleteRegValue HKCU "${REGKEY}" "DisplayName"
+     DeleteRegValue HKCU "${REGKEY}" "Publisher"
+     DeleteRegValue HKCU "${REGKEY}" "DisplayIcon"
+     DeleteRegValue HKCU "${REGKEY}" "InstallLocation"
+     DeleteRegValue HKCU "${REGKEY}" "UninstallString"
+     DeleteRegValue HKCU "${REGKEY}" "NoModify"
+     DeleteRegValue HKCU "${REGKEY}" "NoRepair"
+     DeleteRegValue HKCU "${REGKEY}" "EstimatedSize"
+   ${EndIf}
+   ${If} $InstallType == "new"
+     DeleteRegKey /ifempty HKCU "${REGKEY}"
+   ${EndIf}
    SetErrorLevel 1
-   Abort "Setup could not finish writing ZChip Auto."
+   ${If} $RestoreFailed == "yes"
+     MessageBox MB_ICONSTOP "Setup could not restore every item. Close ZChip and preserve the recovery folder: $Stage" /SD IDOK
+     Abort
+   ${EndIf}
+   !insertmacro EachPayload CleanItem
+   RMDir "$Stage"
+   ${If} $InstallType == "new"
+     SetOutPath "$TEMP"
+     RMDir "$INSTDIR"
+   ${EndIf}
+   MessageBox MB_ICONSTOP "Setup could not finish. Changes to the application files were undone. Quit ZChip from the tray and close any running copy before trying again." /SD IDOK
+   Abort
+ prepare_failed:
+   SetErrorLevel 1
+   Abort "Setup could not prepare a temporary folder for ZChip Auto."
  installed:
 SectionEnd
 

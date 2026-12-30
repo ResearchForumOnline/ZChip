@@ -57,6 +57,39 @@ func safeComponent(name string) bool {
 	}
 	return true
 }
+
+// Windows can supply an 8.3 name for a normal directory, including TEMP.
+// Expand only a spelling that Windows itself confirms. Reject redirected
+// components on both paths and require the same existing file identity.
+func ordinarySpelling(path, resolved string) bool {
+	resolved = filepath.Clean(resolved)
+	if len(path) > 3 && CheckPath(path) != nil {
+		return false
+	}
+	if strings.EqualFold(path, resolved) {
+		return true
+	}
+	if !strings.Contains(path, "~") || CheckPath(resolved) != nil {
+		return false
+	}
+	ptr, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return false
+	}
+	buf := make([]uint16, 32768)
+	n, err := syscall.GetLongPathName(ptr, &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 || n >= uint32(len(buf)) ||
+		!strings.EqualFold(syscall.UTF16ToString(buf[:n]), resolved) {
+		return false
+	}
+	left, err := os.Lstat(path)
+	if err != nil {
+		return false
+	}
+	right, err := os.Lstat(resolved)
+	return err == nil && os.SameFile(left, right)
+}
+
 func collect(ctx context.Context, paths []string, dest string) ([]entry, error) {
 	if len(paths) == 0 {
 		return nil, errors.New("no input")
@@ -70,9 +103,10 @@ func collect(ctx context.Context, paths []string, dest string) ([]entry, error) 
 	if err != nil {
 		return nil, err
 	}
-	if !strings.EqualFold(filepath.Clean(resolved), parent) {
+	if !ordinarySpelling(parent, resolved) {
 		return nil, errors.New("output folder cannot be a link")
 	}
+	output = filepath.Join(resolved, filepath.Base(output))
 	var items []entry
 	used := make(map[string]bool)
 	for _, input := range paths {
@@ -87,9 +121,10 @@ func collect(ctx context.Context, paths []string, dest string) ([]entry, error) 
 		if err != nil {
 			return nil, err
 		}
-		if !strings.EqualFold(filepath.Clean(check), src) {
+		if !ordinarySpelling(src, check) {
 			return nil, errors.New("linked sources are not supported")
 		}
+		src = filepath.Clean(check)
 		if strings.EqualFold(output, src) || strings.HasPrefix(strings.ToLower(output), strings.ToLower(src+string(os.PathSeparator))) {
 			return nil, errors.New("choose an output outside the source")
 		}

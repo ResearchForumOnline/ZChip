@@ -3,6 +3,13 @@
 Certificate revocations are recorded here, with the losing numbers, in
 the same ink as the wins.
 
+## ZChip Auto 0.3.8
+
+ZMath chooses the read-back path from entry size and compression ratio.
+Setup can roll back failed file replacements. This version also handles
+Windows short names, protects startup settings and avoids unnecessary
+model allocations on server refresh. See the [release notes](release/notes/v0.3.8.md).
+
 ## ZChip Auto 0.3.7
 
 - Add a Windows x64 ZIP window in the tray and a foreground `zchip-auto archive` command. Verify each new ZIP before a no-replace commit.

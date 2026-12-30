@@ -230,11 +230,18 @@ func TestShortDecision(t *testing.T) {
 	now := time.Unix(100, 0)
 	for _, v := range []struct {
 		n, cap, busy, ram, expected int
-		brief                       bool
+		measured, brief             bool
 	}{
-		{1, 1, 0, 8000, 1, true}, {3, 2, 0, 8000, 2, true}, {32, 4, 0, 8000, 4, true}, {33, 4, 0, 8000, 2, false}, {17, 4, 930, 8000, 2, true}, {18, 4, 0, 761, 2, true}, {6, 4, 0, -1, 2, true},
+		{1, 1, 0, 8000, 1, false, true},
+		{3, 2, 0, 8000, 2, false, true},
+		{32, 4, 0, 8000, 4, true, true},
+		{32, 4, 0, 8000, 2, false, false},
+		{33, 4, 0, 8000, 2, false, false},
+		{17, 4, 930, 8000, 2, true, true},
+		{18, 4, 0, 761, 2, true, true},
+		{6, 4, 0, -1, 2, false, true},
 	} {
-		c := &controller{cores: 4, latest: v.busy, team: 4, prev: counters{when: now, ram: int64(v.ram), valid: true}, now: func() time.Time { return now }}
+		c := &controller{cores: 4, latest: v.busy, valid: v.measured, team: 4, prev: counters{when: now, ram: int64(v.ram), valid: true}, now: func() time.Time { return now }}
 		d := dispatcher{cfg: options{control: c, signal: "auto"}, ceiling: v.cap}
 		r := report{Bytes: int64(v.n) << 20}
 		require(t, d.adjust(&r, 0, v.n, now, true))
@@ -244,6 +251,34 @@ func TestShortDecision(t *testing.T) {
 		if d.brief {
 			c.now = func() time.Time { panic("short job resampled") }
 			require(t, d.adjust(&r, 1, v.n-1, now, false))
+		}
+	}
+}
+
+func TestShortJobStartsLightUntilPressureIsKnown(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		now := time.Unix(1, 0)
+		c := &controller{cores: 4, prev: counters{when: now, ram: 4096, valid: true}, now: func() time.Time { return now }}
+		c.read = func() counters {
+			idle := uint64(3000)
+			if busy {
+				idle = 0
+			}
+			return counters{when: now, ram: 4096, valid: true, system: c.prev.system + 4000, own: c.prev.own + 1000, idle: c.prev.idle + idle}
+		}
+		d := dispatcher{cfg: options{control: c, signal: "auto"}, ceiling: 4}
+		r := report{Bytes: 24 << 20}
+		start := now
+		require(t, d.adjust(&r, 0, 24, start, true))
+		if d.brief || r.FirstUnits != 2 || c.valid {
+			t.Fatalf("unknown pressure treated as idle: %+v", r)
+		}
+		for i := 1; i <= 4; i++ {
+			now = now.Add(sampleGap)
+			require(t, d.adjust(&r, i, 24-i, start, false))
+		}
+		if !c.valid || busy && r.Units != 2 || !busy && r.FinalUnits != 4 {
+			t.Fatalf("incorrect response after sampling (busy=%t): %+v", busy, r)
 		}
 	}
 }

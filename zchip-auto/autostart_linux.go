@@ -3,86 +3,45 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"strings"
+	"time"
+	"zchip-auto/internal/login"
 )
 
-// Auto-start on Linux, per ARCHITECTURE.md section 5.4: a per-user
-// XDG autostart entry and a user-level systemd unit, both created
-// only by an explicit install-time action, no privileges needed.
-
-func autostartEnable() (string, error) {
+func linuxStartup(action string) (bool, string, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "", err
+		return false, "", err
 	}
-	home, err := os.UserHomeDir()
+	dir, err := os.UserConfigDir()
 	if err != nil {
-		return "", err
+		return false, "", err
 	}
-	desktop := "[Desktop Entry]\n" +
-		"Type=Application\n" +
-		"Name=ZChip\n" +
-		"Comment=ZChip background service (certified kernels and V14 vault)\n" +
-		"Exec=\"" + exe + "\" run\n" +
-		"X-GNOME-Autostart-enabled=true\n" +
-		"NoDisplay=true\n"
-	deskPath := filepath.Join(home, ".config", "autostart", "zchip.desktop")
-	if err := os.MkdirAll(filepath.Dir(deskPath), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(deskPath, []byte(desktop), 0o644); err != nil {
-		return "", err
-	}
-	unit := "[Unit]\n" +
-		"Description=ZChip background service\n" +
-		"After=default.target\n\n" +
-		"[Service]\n" +
-		"ExecStart=\"" + exe + "\" run\n" +
-		"Restart=on-failure\n\n" +
-		"[Install]\n" +
-		"WantedBy=default.target\n"
-	unitPath := filepath.Join(home, ".config", "systemd", "user", "zchip.service")
-	if err := os.MkdirAll(filepath.Dir(unitPath), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(unitPath, []byte(unit), 0o644); err != nil {
-		return "", err
-	}
-	msg := fmt.Sprintf("wrote %s and %s", deskPath, unitPath)
-	if out, err := exec.Command("systemctl", "--user", "enable", "zchip.service").CombinedOutput(); err == nil {
-		msg += "; systemctl --user enable ok"
-	} else {
-		msg += fmt.Sprintf("; systemctl enable not completed (%v: %s)", err, out)
-	}
-	return msg, nil
+	return login.Configure(dir, exe, action, func(args ...string) (string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		out, e := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, args...)...).CombinedOutput()
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		s := strings.TrimSpace(string(out))
+		if e != nil {
+			return s, fmt.Errorf("systemctl --user %s: %w: %s", args[0], e, s)
+		}
+		return s, nil
+	})
 }
 
-func autostartDisable() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	exec.Command("systemctl", "--user", "disable", "--now", "zchip.service").Run()
-	for _, p := range []string{
-		filepath.Join(home, ".config", "autostart", "zchip.desktop"),
-		filepath.Join(home, ".config", "systemd", "user", "zchip.service"),
-	} {
-		os.Remove(p)
-	}
-	return "removed XDG autostart entry and systemd user unit", nil
-}
-
+func autostartEnable() (string, error)  { _, s, e := linuxStartup("enable"); return s, e }
+func autostartDisable() (string, error) { _, s, e := linuxStartup("disable"); return s, e }
 func autostartStatus() (bool, string) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return false, err.Error()
+	ok, s, e := linuxStartup("status")
+	if e != nil {
+		return false, e.Error()
 	}
-	p := filepath.Join(home, ".config", "autostart", "zchip.desktop")
-	if _, err := os.Stat(p); err == nil {
-		return true, p
-	}
-	return false, "no autostart entry at " + p
+	return ok, s
 }

@@ -14,3 +14,4 @@
 *.nsi text eol=lf
 # Keep the embedded Windows dashboard byte-identical across checkout platforms.
 zchip-auto/monitor.html text eol=crlf
+*.nsh text eol=lf

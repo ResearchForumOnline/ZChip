@@ -14,13 +14,17 @@ Right-click ZChip in the tray and select **Create verified ZIPs**, or run the ex
 
 If you already have ZChip Auto, choose **Quit ZChip** in the tray before running the installer. The **Off** switch leaves the monitor running.
 
-- **Install for this user.** Run [ZChip-Auto-Setup-x64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/ZChip-Auto-Setup-x64.exe). Setup has no settings to fill in. Auto starts at sign-in. Removing it through **Settings → Apps → Installed apps** keeps your data.
-- **Portable with native verification.** Extract [ZChip-Auto-Portable-x64.zip](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/ZChip-Auto-Portable-x64.zip) into a fresh folder and launch **ZChip Auto.exe**. Keep the included DLL beside it.
-- **Run a single-file copy.** Double-click [zchip-auto-windows-amd64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/zchip-auto-windows-amd64.exe). Starting at sign-in is optional. Use `autostart enable`, `autostart disable` or `autostart status` with the executable.
+- **Install for this user.** Run [ZChip-Auto-Setup-x64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.8/ZChip-Auto-Setup-x64.exe). Setup has no settings to fill in. Auto starts at sign-in. Removing it through **Settings → Apps → Installed apps** keeps your data.
+- **Portable with native verification.** Extract [ZChip-Auto-Portable-x64.zip](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.8/ZChip-Auto-Portable-x64.zip) into a fresh folder and launch **ZChip Auto.exe**. Keep the included DLL beside it.
+- **Run a single-file copy.** Double-click [zchip-auto-windows-amd64.exe](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.8/zchip-auto-windows-amd64.exe). Starting at sign-in is optional. Use `autostart enable`, `autostart disable` or `autostart status` with the executable.
 
 Closing the browser leaves Auto in the tray. The **Off** switch stops background checks and routing. Select **Quit ZChip** from the tray to exit.
 
-On Linux x64, download [Auto](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.7/zchip-auto-linux-amd64), run `chmod +x zchip-auto-linux-amd64` followed by `./zchip-auto-linux-amd64 run`, then open <http://127.0.0.1:38114/>.
+In this source build, the Windows startup commands check whether the sign-in entry belongs to the current executable. If another copy owns the entry, use that copy to disable its startup before enabling the new one.
+
+On Linux x64, download [Auto](https://github.com/ResearchForumOnline/ZChip/releases/download/v0.3.8/zchip-auto-linux-amd64), run `chmod +x zchip-auto-linux-amd64` followed by `./zchip-auto-linux-amd64 run`, then open <http://127.0.0.1:38114/>.
+
+On Linux, the startup commands in this source build use one managed launcher. New registrations use the systemd user manager when available, with XDG as a fallback. If a previous release created both entries, `autostart enable` confirms the systemd entry before removing the matching duplicate. Modified entries are left alone.
 
 ## Run the command line on macOS
 
@@ -72,4 +76,4 @@ Data normally lives in `%LOCALAPPDATA%\ZChip` on Windows and `$XDG_DATA_HOME/zch
 
 Use `vault scan FILE WORDS` for a read-only check. **`vault scrub FILE WORDS` can rewrite the file.** Both require the exact word count of a raw, LSB-first packed V14 stream with zero padding. Keep GGUF, ZCMIND14 and ordinary documents out of these commands. Scrub skips a rewrite if any word is rejected and saves a backup on successful repair. Recovery assumes at most two changed bits per word. A valid word substituted for another requires a separate trusted reference.
 
-[Checksums](../release/manifests/v0.3.7-sha256.txt) · [Privacy](https://researchforumonline.github.io/ZChip/privacy.html) · [Licence](../LICENSING.md)
+[Checksums](../release/manifests/v0.3.8-sha256.txt) · [Privacy](https://researchforumonline.github.io/ZChip/privacy.html) · [Licence](../LICENSING.md)

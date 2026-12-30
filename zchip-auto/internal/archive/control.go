@@ -161,8 +161,11 @@ func (d *dispatcher) adjust(r *report, block, waiting int, start time.Time, firs
 		if !c.prev.valid || c.cores < 1 || c.cores > 64 {
 			ram = -1
 		}
-		busy := c.latest
-		choice, err := checked("short_team", int64(waiting), r.Bytes, int64(d.ceiling), ram, int64(busy))
+		var measured int64
+		if c.valid {
+			measured = 1
+		}
+		choice, err := checked("short_team", int64(waiting), r.Bytes, int64(d.ceiling), ram, int64(c.latest), measured)
 		if err != nil {
 			return err
 		}

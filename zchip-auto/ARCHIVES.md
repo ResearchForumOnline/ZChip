@@ -17,13 +17,15 @@ Shortcuts, links, junctions, folders, network shares and alternate data streams 
 
 The worker limit controls how many software workers can take new blocks. In-flight blocks may finish after it changes. The monitor shows the most recent limit, signal and reason. First assignments and signal-only updates do not increment the change count. With a fixed cap of four a three-block input can use three. Short jobs can use just one.
 
-- **Automatic** uses the ZMath admission and capacity policies. It starts conservatively on longer jobs. Windows supplies aggregate elapsed, processor and memory readings. The engine subtracts its own CPU use. It never samples keystrokes, window titles or other processes.
+- **Automatic** uses the ZMath admission and capacity policies. Until two Windows readings establish CPU load, even a short job starts with at most two workers. If the job lasts long enough, the worker limit can rise as capacity becomes available. Later short files can use a recent valid reading. Windows supplies aggregate elapsed, processor and memory readings. The engine subtracts its own CPU use. It never samples keystrokes, window titles or other processes.
 - The standard sampling interval is 55 ms. An eligible four-core configuration uses 110 ms to reduce timing noise. The engine requires three stable capacity readings in the standard case or two longer readings on the four-core path. An unreadable or restricted topology never enables six.
 - The comparison requires at least 128 one-MiB jobs, at least 96 blocks left when it starts, at least 1,536 MiB of available RAM and sustained headroom. It takes three adjacent 24-block windows in the order four, six and four. The extra two workers do real work in that trial. Seeing a peak of six alone does not mean six won.
 - Keeping six requires at least a 10% throughput gain over **both** four-worker windows, no more than 8% extra CPU time and a bounded maximum interval between completed blocks. Incomplete, too-short or dissimilar samples cannot win. Loss of capacity ends the trial or retention. Different parts of a file can differ in complexity, so the result applies to this job and is never stored as a device-wide preference.
 - **2 workers** and **4 workers** are fixed upper limits. There is no fixed-six command. **Low memory** uses the streaming Go read-back path. This affects verification, not the compression limit.
 
 The native verifier is used only on newly produced ZIPs. The desktop and monitor share one executable. An optional companion `zchip-readback.dll` beside it is checked against its pinned digest before loading. If it is missing, the complete streaming Go check still runs. A library that fails validation stops native verification. Restore the matching files or select **Low memory**.
+
+With the pinned Windows library and sufficient memory, ZMath chooses a verification reader. When the combined buffers exceed 8 MiB, entries stored at 1% or less or 85% or more of their original length use incremental verification. Middle ratios can use the faster one-shot reader up to the existing limits of 32 MiB per buffer and 48 MiB combined. Larger entries stream. Entries below 1 MiB use the Go reader. Each route verifies the full stream, length and CRC before the ZIP becomes visible.
 
 ## Commands
 

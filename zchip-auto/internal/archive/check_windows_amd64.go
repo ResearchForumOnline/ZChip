@@ -19,7 +19,7 @@ import (
 
 // Only used during post-write verification of our own new ZIP. Reading an
 // imported third-party archive always uses the existing streaming reader.
-// Small and large entries use streaming verification. Single-file installations
+// ZMath bounds the staging buffers for one-shot verification. Single-file installations
 // without the native library use Go read-back and still check the full CRC.
 const readbackHash = "253fd7eb536c113fe8a8c61d9d39c65f39d7ee6fce53d9ef15a9e990d9e941ac"
 const lowRead = 1 << 20
@@ -82,7 +82,12 @@ func verifiedReader() (*syscall.Proc, error) {
 	return proc, nil
 }
 func eligible(f *zip.File) bool {
-	return f.Method == zip.Deflate && f.UncompressedSize64 >= lowRead && f.UncompressedSize64 <= highRead && f.CompressedSize64 > 0 && f.CompressedSize64 <= highRead && f.CompressedSize64+f.UncompressedSize64 <= 48<<20
+	// Guard the unsigned ZIP fields before converting them for the ZMath host.
+	if f.Method != zip.Deflate || f.UncompressedSize64 > highRead || f.CompressedSize64 > highRead {
+		return false
+	}
+	mode, err := checked("bounded_readback", int64(f.UncompressedSize64), int64(f.CompressedSize64))
+	return err == nil && mode == 1
 }
 func boundedVerifier(proc *syscall.Proc, f *zip.File, fallback zip.Decompressor) zip.Decompressor {
 	if proc == nil || !eligible(f) {

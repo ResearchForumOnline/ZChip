@@ -130,6 +130,12 @@ func FindAgentWeights(cfg Config) string {
 // falling back is a designed mode, not a crash (AGENT.md section 3).
 // A non-nil error means the file could not even be parsed.
 func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
+	return readAgentWeights(path, true)
+}
+
+// Service refresh only publishes counters and mode. Validate the same
+// bytes and scales without materialising tensors it will immediately drop.
+func readAgentWeights(path string, decode bool) (*MindModel, AgentStatus, error) {
 	status := AgentStatus{Mode: ModeRuleFallback, Path: path}
 	data, err := readMindFile(path)
 	if err != nil {
@@ -158,10 +164,13 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 		return nil, status, nil
 	}
 	body := data[12+hlen:]
-	model := &MindModel{
-		Header: header,
-		Values: make(map[string][]float32),
-		Ints:   make(map[string][]int8),
+	var model *MindModel
+	if decode {
+		model = &MindModel{
+			Header: header,
+			Values: make(map[string][]float32),
+			Ints:   make(map[string][]int8),
+		}
 	}
 	status.Name = header.Name
 	status.Tensors = len(header.Tensors)
@@ -177,10 +186,7 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 			status.Reason = "non-finite scale in " + t.Name
 			return nil, status, nil
 		}
-		scales := make([]float32, t.Rows)
-		for i := range scales {
-			scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(body[off+i*4:]))
-		}
+		scaleTable := body[off : off+scaleBytes]
 		off += scaleBytes
 		// Words: bit-packed LSB-first, ceil(count*14/8) bytes.
 		packedBytes := (t.Count*14 + 7) / 8
@@ -194,14 +200,22 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 			return nil, status, nil
 		}
 		off += packedBytes
-		ints := make([]int8, t.Count)
-		if i := unpackMind(packed, ints, &status); i >= 0 {
+		var ints []int8
+		if decode {
+			ints = make([]int8, t.Count)
+		}
+		if i := checkMindWords(packed, t.Count, ints, &status); i >= 0 {
 			status.Reason = fmt.Sprintf("word %d of tensor %s is damaged beyond two-flip recovery; agent weights rejected", i, t.Name)
 			return nil, status, nil
 		}
-		values := expandRows(ints, scales)
-		model.Ints[t.Name] = ints
-		model.Values[t.Name] = values
+		if decode {
+			scales := make([]float32, t.Rows)
+			for i := range scales {
+				scales[i] = math.Float32frombits(binary.LittleEndian.Uint32(scaleTable[i*4:]))
+			}
+			model.Ints[t.Name] = ints
+			model.Values[t.Name] = expandRows(ints, scales)
+		}
 		status.Values += t.Count
 	}
 	if off != len(body) {
@@ -210,8 +224,11 @@ func LoadAgentWeights(path string) (*MindModel, AgentStatus, error) {
 	}
 	status.Mode = ModeModel
 	status.SignedMapping = "zchip-offset16"
-	status.Reason = "weights verified and loaded"
-	model.Status = status
+	status.Reason = "weights verified"
+	if decode {
+		status.Reason = "weights verified and loaded"
+		model.Status = status
+	}
 	return model, status, nil
 }
 
