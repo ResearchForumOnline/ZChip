@@ -189,3 +189,13 @@ fn wins_against_four(t4: i64, t6: i64, cpu4: i64, cpu6: i64, gap4: i64, gap6: i6
     if 100*gap6>125*gap4+300000:
         return 0
     return 1
+
+# RFC 1951 stored blocks carry one byte with the low bits of the header,
+# a 16-bit little-endian length and its 16-bit complement. Each packet
+# covers at most 65535 bytes. The evaluator never grants access to memory.
+# The caller supplies the original length and checks the resulting bound.
+fn literal_room(size: i64) -> i64:
+    assert(0<=size and size<=8388608)
+    if size<131072:
+        return size
+    return size+5*((size+65534)//65535)

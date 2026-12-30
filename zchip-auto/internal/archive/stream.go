@@ -36,6 +36,8 @@ type report struct {
 	Entries, Parts, Plain, Units              int
 }
 type block struct {
+	reserved    int
+	shifted     bool
 	seq, index  int
 	last, plain bool
 	data        []byte
@@ -278,11 +280,11 @@ func pack(ctx context.Context, dst io.Writer, items []entry, cfg options) (repor
 		}
 		if !items[t.index].info.IsDir() {
 			crc = crc32.Update(crc, crc32.IEEETable, t.data)
-			n, err := output.Write(t.out.Bytes())
+			n, err := t.writeParts(output)
 			if err != nil {
 				return err
 			}
-			if n != t.out.Len() {
+			if n != t.packedSize() {
 				return io.ErrShortWrite
 			}
 			outputSize += uint64(n)
@@ -355,8 +357,19 @@ func pack(ctx context.Context, dst io.Writer, items []entry, cfg options) (repor
 			spare = spare[:len(spare)-1]
 			pending[sent%depth] = t
 			size := int(min(n, int64(cfg.block)))
-			if cap(t.data) < size {
-				t.data = make([]byte, size)
+			t.reserved = size
+			if cfg.tuned && cfg.route == "orbit" && size >= 131072 {
+				needed, er := checked("literal_room", int64(size))
+				if er != nil {
+					return nil, er
+				}
+				if needed <= size || needed > size+5*129 {
+					return nil, errors.New("stored capacity out of range")
+				}
+				t.reserved = needed
+			}
+			if cap(t.data) < t.reserved {
+				t.data = make([]byte, size, t.reserved)
 			} else {
 				t.data = t.data[:size]
 			}

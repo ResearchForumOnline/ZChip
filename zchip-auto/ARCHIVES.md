@@ -1,5 +1,7 @@
 # Creating verified ZIPs
 
+When a block is unlikely to compress, the Windows x64 writer can reuse its in-memory copy after updating the checksum. The ZMath controller reserves room for the stored DEFLATE headers. The writer fills those slots from the end of the block towards the beginning, so it can safely read the remaining data. This reduces peak memory on some already-compressed files. ZIP verification still checks the full entry and its CRC. The input file is opened for reading only.
+
 Windows x64 can use ZChip Auto as a foreground ZIP creator. The existing monitor, guide, model recovery and sign-in controls are separate. Opening the archive tool directly does not start the monitor or enable sign-in.
 
 1. Right-click ZChip in the notification area and select **Create verified ZIPs**. Alternatively run the executable with the `archive` command.

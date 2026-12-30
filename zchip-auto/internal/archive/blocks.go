@@ -212,6 +212,10 @@ func (e *encoder) encode(t *block) error {
 		return err
 	}
 	t.plain = p
+	t.shifted = p && t.reserved > len(t.data)
+	if t.shifted {
+		return nil
+	}
 	if p || len(t.data) == 0 {
 		literals(&t.out, t.data, t.last)
 		return nil

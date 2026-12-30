@@ -127,7 +127,7 @@ func (t *comparison) output(b *block) {
 	a := &t.result.Windows[t.phase-1]
 	a.Blocks++
 	a.Input += int64(len(b.data))
-	a.Output += int64(b.out.Len())
+	a.Output += int64(b.packedSize())
 	if b.plain {
 		a.Literal++
 	}
