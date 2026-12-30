@@ -45,3 +45,9 @@ Options precede the filenames. The output directory must already exist. `-events
 `go -C zchip-auto test ./internal/...` exercises ZIP boundaries, malformed updates, cancellation, no-replace outputs, scheduling and the desktop event reducer. One test injects CPU/time readings into a real six-worker compression pool and checks the resulting ZIP. Its timings are synthetic.
 
 For an integration check pass `archive -self-check` and an existing empty local folder. The command creates two sample files, runs the hidden archive window against this executable, reads back both ZIPs with Go's standard library and compares every byte. Success leaves a report named `check.txt` and exits with code zero. The check rejects nonempty folders and does not remove the evidence. The sample files are small enough that this check does not demonstrate six-worker throughput.
+
+## Quiet ZIPs on Windows
+
+Extract the whole portable ZIP to a writable local folder. For a long archive job during a call, drag one to eight local files onto **Quiet ZIPs.cmd**. It creates a **ZChip archives** folder beside the command. Each input gets a separate verified ZIP. Keep the command beside **ZChip Auto.exe**. ZIPs are unencrypted, so choose a private destination for personal files.
+
+Quiet ZIPs starts its own archive process at Windows below-normal priority. It leaves your other applications, power plan and startup settings alone. The tradeoff is time. When the computer stays busy, the ZIP may finish much later. Use the ordinary archive window when finishing the ZIP first matters more. The application never skips verification to gain speed.
